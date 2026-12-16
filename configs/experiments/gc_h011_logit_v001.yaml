@@ -1,0 +1,70 @@
+# EXP-022 (docs/experiments.md): H011 Test plan Step 4 -- M-series-style
+# evaluation of epsilon_GC,t (features/cross_asset.py, EXP-021) against
+# the M0 baseline (H006/EXP-013). Label/split/model parameters are copied
+# unchanged from gc_m0_logit_v001.yaml (not mutated) for direct
+# comparability with every M0/M0.1/M0.2 result; feature-construction
+# parameters for cross_asset_residual are copied unchanged from
+# gc_h011_cross_asset_v001.yaml (EXP-021) -- not re-tuned here. Only the
+# new `features.cross_asset_residual` block and the addition of ZN/6E to
+# `universe.reference` are new to this config.
+#
+# Step 4 covers the nested LR test / out-of-sample log loss, Brier,
+# calibration comparison only (H011 Test plan item 4). Two-fold
+# confirmation (item 5, H008's standard) and the economic sanity check
+# (item 6) are separate, later steps -- not run in this config's
+# evaluation notebook.
+
+experiment_id: gc_h011_logit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+    - ZN.v.0
+    - 6E.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300 # unchanged from every prior GC divergence config
+
+  rsi:
+    period: 14 # unchanged
+
+  cross_asset_residual:
+    # Unchanged from gc_h011_cross_asset_v001.yaml (EXP-021) -- see that
+    # config and features/cross_asset.py's module docstring for the full
+    # rationale.
+    return_lookback_seconds: 1
+    regression_window_sessions: 20
+    standardize_window: 300
+
+label:
+  horizon_seconds: 120 # unchanged -- H001's original primary horizon, same as every M-series config
+  cost_bps: 0.5 # unchanged -- a priori, same as every M-series config
+
+split:
+  # Identical dates to every M-series experiment, for comparability --
+  # standardization stats recomputed fresh on this experiment's own
+  # (necessarily smaller, since cross_asset_residual requires more) train
+  # split, not reused from EXP-013.
+  train_start: "2024-06-01"
+  train_end: "2025-06-01"   # inclusive
+  test_start: "2025-06-02"
+  test_end: "2025-08-31"    # inclusive
+
+model:
+  type: logistic_regression # statsmodels Logit, same as every M-series experiment
+  standardize_features: true # each feature's own train-set mean/std, including cross_asset_residual (already an approximate z-score by construction, but re-standardized on this sample's own train split for full consistency with every other feature -- not assumed to already be exactly train-mean-zero/train-std-one)
+
+economic_check:
+  probability_cutoff: train_base_rate # not used in Step 4 -- carried over for when Step 6 (economic sanity check) runs against this config
+
+session:
+  # Unchanged from every prior GC/YM config -- independently re-confirmed
+  # for ZN/6E in EXP-020.
+  min_gap_seconds: 900

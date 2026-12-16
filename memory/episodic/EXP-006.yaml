@@ -1,0 +1,95 @@
+id: EXP-006
+task: >
+  Signal-permutation falsification test for H001 (docs/hypotheses.md
+  falsification backlog), per CLAUDE.md Section 11 / ADR-0005. Reuses
+  EXP-002's exact a priori parameters unchanged (threshold_sigma=2.0,
+  rsi_period=14/threshold=50, cooldown_seconds=300, min_gap_seconds=900,
+  horizons {10,30,60,120,180,300}s, configs/experiments/gc_ym_rsi_v002.yaml,
+  development period only 2024-06-01 - 2025-08-31, ADR-0006) -- not
+  threshold tuning. Builds an empirical permutation null distribution by
+  repeatedly drawing hour-of-day-matched random-time-control samples
+  (validation.controls.random_time_control, unmodified, called at 200
+  different seeds) of the same size as EXP-002's combined divergence+RSI
+  event set, computing each draw's mean forward GC return per horizon
+  (src/trading_research/validation/permutation.py, new module), and
+  locating EXP-002's freshly-recomputed observed combined-group mean within
+  that null distribution. New module tested in tests/test_permutation.py.
+  Notebook: notebooks/08_signal_permutation.ipynb (executed fully, no
+  errors).
+outcome:
+  n_permutations: 200
+  seed: 0
+  n_per_draw: 31518
+  observed_mean_bps_by_horizon:
+    h10: 0.1049
+    h30: 0.1214
+    h60: 0.1379
+    h120: 0.1791
+    h180: 0.2246
+    h300: 0.1983
+  null_mean_bps_by_horizon:
+    h10: 0.0023
+    h30: 0.0056
+    h60: 0.0119
+    h120: 0.0199
+    h180: 0.0323
+    h300: 0.0478
+  null_std_bps_by_horizon:
+    h10: 0.0074
+    h30: 0.0127
+    h60: 0.0180
+    h120: 0.0248
+    h180: 0.0326
+    h300: 0.0413
+  null_p99_bps_by_horizon:
+    h10: 0.0186
+    h30: 0.0311
+    h60: 0.0512
+    h120: 0.0720
+    h180: 0.1025
+    h300: 0.1346
+  empirical_p_value_by_horizon:
+    h10: 0.0
+    h30: 0.0
+    h60: 0.0
+    h120: 0.0
+    h180: 0.0
+    h300: 0.0
+  p_value_note: >
+    0/200 permutation draws matched or exceeded the observed mean at every
+    horizon -- report as p < 1/200 = 0.005 (the finest resolution 200
+    draws can distinguish), not a literal zero probability.
+  observed_vs_exp002_sanity_check: >
+    Freshly recomputed from raw curated data (not copied from
+    docs/experiments.md): h120 = +0.179 bps, n=31,467, win=0.5104 --
+    matches EXP-002's reported value exactly to 3 decimal places,
+    confirming this notebook's event reconstruction is consistent with
+    EXP-002's.
+lesson: >
+  At every one of the six tested horizons, EXP-002's observed
+  combined-condition (divergence+RSI) mean forward GC return exceeds not
+  just the permutation null's mean but its 99th percentile (e.g. h=120s:
+  observed +0.179 bps vs. null p99 +0.072 bps; h=300s: observed +0.198 bps
+  vs. null p99 +0.135 bps) -- none of 200 independent hour-of-day-matched
+  random-time-control draws, at any horizon, produced a mean return as
+  large as what EXP-002 actually observed. This is a materially stronger
+  statement than "beats a single random-time control at seed=0" (EXP-002's
+  own report): it shows EXP-002's point estimate is not plausibly explained
+  by the ordinary sampling variability of the control methodology itself,
+  which directly stress-tests the CI-optimism caveat flagged in
+  event_study_summary's docstring (first-pass normal-approximation CIs
+  treating events as IID). Scope limitation (repeated from the design,
+  worth restating): this test reuses the existing hour-of-day-matched
+  control methodology rather than an unconstrained shuffle, so it does
+  NOT by itself establish that the divergence/RSI trigger carries
+  information beyond time-of-day -- that question is already answered by
+  EXP-002's own groups (b)/(c)/(e). What EXP-006 adds is narrower: EXP-002's
+  effect *size*, not just its sign, survives a repeated-draw stress test of
+  the control methodology's own noise floor. Economic conclusion is
+  unchanged from EXP-001/EXP-002 -- statistically distinguishable from
+  control-methodology noise is not the same as economically tradable; the
+  largest effect (+0.225 bps at h=180s) remains well under a plausible GC
+  round-trip transaction cost. A caveat on this test itself:
+  n_permutations=200 caps p-value resolution at 1/200=0.005, so "p=0.000"
+  here means p < 0.005, not a literal zero.
+artifact: notebooks/08_signal_permutation.ipynb

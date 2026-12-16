@@ -1,0 +1,190 @@
+id: EXP-012
+task: >
+  H005's convergence-or-timeout exit rule applied to H002/EXP-003's exact
+  entry event set (YM diverges negatively from GC while YM RSI(14) is below
+  50) -- the YM-target/GC-reference counterpart of H003/EXP-009, in exactly
+  the sense that H002/EXP-003 is the target/reference-swapped counterpart of
+  H001/EXP-002. Tests whether exiting at first convergence on YM's own
+  divergence series (`divergence >= -exit_threshold_sigma`, a priori
+  `exit_threshold_sigma=0.0`) or a `max_horizon_seconds=300` timeout --
+  whichever comes first -- produces a higher mean per-trade return than
+  closing at any single one of H002's fixed horizons {10, 30, 60, 120, 180,
+  300}s. Reuses H002/EXP-003's entry-side pipeline unchanged (config
+  loading, session-id calibration for both YM and GC, session-scoped
+  divergence with YM as target/GC as reference, RSI on YM's own close,
+  event detection -- `notebooks/05_ym_gc_event_study.ipynb` Sections 2-4,
+  replicated verbatim) and the already-implemented/tested
+  `signals.gc_mean_reversion.convergence_trigger` and
+  `backtest.exits.first_passage_exit` for the exit-rule machinery, applied
+  here to YM's own divergence/close/timestamps (the one substantive
+  adaptation from EXP-009, which used GC's own series since GC was H001/
+  H003's target) -- no library code added or modified. Config:
+  `configs/experiments/ym_gc_exit_v001.yaml`
+  (`experiment_id: ym_gc_exit_v001`), identical sample/universe/features/
+  event/session values to `ym_gc_rsi_v001.yaml` (EXP-003, threshold_sigma=
+  2.0 baseline), plus a new `exit` block copied unchanged from
+  `gc_ym_exit_v001.yaml` (EXP-009's config). Notebook:
+  `notebooks/14_convergence_exit_ym_target.ipynb` (executed fully,
+  top-to-bottom, no errors).
+outcome:
+  combined_events_raw_independent: 26528
+  combined_events_assertion_note: >
+    Target value (26,528) taken from `notebooks/05_ym_gc_event_study.ipynb`'s
+    own saved execution output ("independent combined events (cooldown=300s):
+    26,528") and confirmed in docs/hypotheses.md's H005 briefing. This
+    notebook's independent recomputation matched exactly; assertion passed
+    with no adjustment needed.
+  session_safe_filter:
+    n_before: 26528
+    n_after: 26406
+    n_dropped: 122
+    pct_dropped: 0.460
+    note: >
+      Higher than EXP-009's GC-side drop rate (0.371%, 117/31,518) --
+      YM's own session-boundary behavior is not identical to GC's, as
+      anticipated in the task briefing (not assumed to match).
+  exit_reason_distribution:
+    converged: {count: 26363, pct: 99.837158}
+    timeout: {count: 43, pct: 0.162842}
+    undefined: {count: 0, pct: 0.0}
+  convergence_exit_result:
+    overall:
+      n: 26406
+      mean_return_bps: 0.0591
+      median_return_bps: 0.2350
+      win_probability: 0.5411
+      ci_95_bps: [0.0225, 0.0958]
+      mean_holding_seconds: 43.223737
+      median_holding_seconds: 34.0
+    converged_only:
+      n: 26363
+      mean_return_bps: 0.0602
+      median_return_bps: 0.2350
+      win_probability: 0.5413
+      ci_95_bps: [0.0235, 0.0968]
+      mean_holding_seconds: 42.79695
+      median_holding_seconds: 34.0
+    timeout_only:
+      n: 43
+      mean_return_bps: -0.5783
+      median_return_bps: -0.2227
+      win_probability: 0.3953
+      ci_95_bps: [-1.8217, 0.6652]
+      mean_holding_seconds: 304.883721
+      median_holding_seconds: 302.0
+  fixed_horizon_baseline_same_event_set:
+    n_all_horizons: 26406  # asserted identical to safe_events across all 6 horizons, no further shrinkage
+    h10:  {mean_return_bps: 0.0499, win_probability: 0.464516, return_per_60s_bps: 0.299383}
+    h30:  {mean_return_bps: 0.0395, win_probability: 0.485647, return_per_60s_bps: 0.078914}
+    h60:  {mean_return_bps: 0.0743, win_probability: 0.496554, return_per_60s_bps: 0.074349}
+    h120: {mean_return_bps: 0.0763, win_probability: 0.501022, return_per_60s_bps: 0.038161}
+    h180: {mean_return_bps: 0.0533, win_probability: 0.502765, return_per_60s_bps: 0.017773}
+    h300: {mean_return_bps: 0.0156, win_probability: 0.498485, return_per_60s_bps: 0.003121}
+    note: >
+      YM's own fixed-horizon mean-return curve is non-monotonic (dips at
+      h30, peaks at h120, then declines to h300) -- unlike GC/EXP-009's
+      curve, which grew roughly monotonically through h180 before rolling
+      off at h300.
+  convergence_exit_return_per_60s_bps: 0.082101
+  mean_return_head_to_head:
+    beats_h10: true    # delta +0.0092 bps
+    beats_h30: true    # delta +0.0197 bps
+    beats_h60: false   # delta -0.0152 bps
+    beats_h120: false  # delta -0.0172 bps
+    beats_h180: true   # delta +0.0058 bps
+    beats_h300: true   # delta +0.0435 bps
+    horizons_beaten_count: "4 of 6"
+    note: >
+      Not the clean "beats short, loses long" split EXP-009 found for GC
+      (beats h10/h30/h60, loses h120/h180/h300). YM's convergence exit beats
+      h10/h30/h180/h300 and loses only to the two middle horizons, h60 and
+      h120 -- a genuinely different shape, not merely a weaker version of
+      GC's pattern.
+  return_per_60s_head_to_head:
+    beats_h10: false   # fixed_h10 0.2994 > convergence 0.0821 (short-window rate artifact, as in EXP-009/EXP-011)
+    beats_h30: true
+    beats_h60: true
+    beats_h120: true
+    beats_h180: true
+    beats_h300: true
+    horizons_beaten_count: "5 of 6"
+  convergence_speed_vs_gc_h003:
+    gc_exp009: {n: 31401, mean_holding_seconds: 39.424923, median_holding_seconds: 32.0, pct_converged: 99.914015}
+    ym_exp012: {n: 26406, mean_holding_seconds: 43.223737, median_holding_seconds: 34.0, pct_converged: 99.837158}
+    mean_holding_delta_seconds: 3.80
+    median_holding_delta_seconds: 2.0
+    assessment: >
+      YM converges consistently slower than GC on every axis checked (mean
+      holding +3.80s / ~9.6% slower, median holding +2.0s / ~6.3% slower,
+      timeout share 0.163% vs. GC's 0.086%) -- a real, same-direction
+      difference across all three metrics, not noise pointing different
+      ways. The effect is modest, not a qualitatively different regime: both
+      instruments converge on the same tens-of-seconds timescale. Adds a
+      new data point to the EXP-007/EXP-008 finding that each instrument's
+      own session-liquidity structure differs (GC's fragile bucket was US,
+      YM's was London, at sigma=4.0) -- here, YM's convergence dynamics are
+      close to but measurably not identical to GC's.
+  dollar_denominated_per_trade:
+    ym_sample_mean_close_index_points: 42270.9172
+    convergence_exit_dollars: 1.25
+    fixed_h10_dollars: 1.05
+    fixed_h30_dollars: 0.83
+    fixed_h60_dollars: 1.57
+    fixed_h120_dollars: 1.61
+    fixed_h180_dollars: 1.13
+    fixed_h300_dollars: 0.33
+    note: >
+      Per-trade dollar figures only, using YM.v.0's $5-per-index-point
+      contract multiplier and the sample mean close as the price basis
+      (stated explicitly, not a placeholder). Not a monthly/annualized
+      estimate -- trade frequency is out of scope per H005's own Test plan.
+      Largest single figure ($1.61 at h120) is economically trivial relative
+      to any realistic YM round-trip transaction cost.
+  headline_verdict: >
+    H005 does NOT hold in its literal strict form (beat every one of the six
+    fixed horizons on mean return): the convergence exit on YM beats 4 of 6
+    (h10/h30/h180/h300) but loses to h60 and h120, with small deltas
+    (-0.0152 and -0.0172 bps) relative to H002/EXP-003's own already-
+    negligible effect sizes. This is not simply a weaker version of H003's
+    GC result (which cleanly lost only to the three longest horizons) --
+    YM's own fixed-horizon curve is non-monotonic in horizon, so the
+    convergence exit's win/loss pattern against it has a genuinely
+    different shape. On return-per-60s the convergence exit does much
+    better, beating 5 of 6 (all but h10, the same short-window rate artifact
+    seen in EXP-009/EXP-011). Convergence itself is fast (99.84% before the
+    300s cap, mean 43.22s / median 34.0s) but measurably, consistently
+    slower than GC's (mean 39.42s / median 32.0s) -- a real, small
+    difference, not noise. Win probability (54.11%) is well above every
+    fixed horizon's (46.45%-50.28%), same qualitative pattern as EXP-009.
+lesson: >
+  H005 replicates part of H003's shape but not all of it, and the part that
+  does not replicate is itself informative. What replicates: fast,
+  overwhelmingly self-terminating convergence (>99.8% before the cap in both
+  GC and YM), and a win probability well above any individual fixed
+  horizon's own -- both mechanically similar to EXP-009. What does not
+  replicate: EXP-009's clean "beats every short horizon, loses to every long
+  horizon" split does not hold for YM -- YM's convergence exit loses to the
+  two *middle* horizons (h60, h120) while beating both the shortest and the
+  longest, because YM's own fixed-horizon return curve is non-monotonic in a
+  way GC's was not (GC's grew through h180 before rolling off only at h300;
+  YM's already dips at h30, peaks at h120, then declines). This is a useful
+  negative finding in itself: H003's exit-rule shape was not just "weaker"
+  when transplanted to YM, it is a different shape, reinforcing H002's
+  entry-side finding (EXP-003) that YM's own short-horizon dynamics are not
+  a scaled-down mirror of GC's. Separately, the convergence-speed comparison
+  (Test plan item 3) found a small but consistent and multi-axis-confirmed
+  result: YM converges modestly slower than GC (mean holding +3.80s, median
+  +2.0s, timeout share nearly double GC's in relative terms though still
+  small in absolute terms) -- worth recording as a genuine, if modest,
+  cross-instrument difference in convergence dynamics, distinct from (but
+  complementary to) EXP-007/EXP-008's finding that the two instruments'
+  fragile *sessions* also differ. The dollar-denominated figures (Test plan
+  item 4, new since bps_return_to_dollars did not exist at H003/EXP-009's
+  original run) confirm what the bps figures already implied: every
+  per-trade dollar amount here (largest $1.61 at h120) is economically
+  trivial and does not approach justifying an execution-cost analysis.
+  Process note: no library code needed to be added or modified for this
+  experiment, as anticipated -- every function used (`convergence_trigger`,
+  `first_passage_exit`, `session_scoped_event_study`, `bps_return_to_dollars`)
+  already existed and was already tested from EXP-003/EXP-009/EXP-011.
+artifact: notebooks/14_convergence_exit_ym_target.ipynb

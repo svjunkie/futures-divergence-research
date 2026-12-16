@@ -1,0 +1,61 @@
+# EXP-009: H003's convergence-or-timeout exit rule, applied to EXP-002's
+# exact entry-side event set. Every sample/universe/features/event/session
+# value below is copied unchanged from gc_ym_rsi_v002.yaml -- this
+# experiment does not re-tune or re-derive the entry side at all. The only
+# new block is `exit`, which is new (H003 has no prior variant to inherit
+# from). `outcomes.horizons_seconds` is kept for the fixed-horizon
+# comparison baseline (event_study_summary), computed on the identical
+# event set as the convergence-exit result, so the two are directly
+# comparable.
+
+experiment_id: gc_ym_exit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007)
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+exit:
+  # H003 (docs/hypotheses.md): both values fixed a priori, before any
+  # result is inspected -- not swept or chosen after the fact (ADR-0005).
+  # exit_threshold_sigma=0.0 means "converged" = divergence has crossed
+  # back through zero, the simplest, least-arbitrary choice (deliberately
+  # NOT equal to features.divergence.threshold_sigma above -- see H003's
+  # Motivation for why reusing the entry threshold's value would be
+  # close to degenerate). max_horizon_seconds=300 reuses the largest of
+  # H001/EXP-002's existing horizons, so the fixed-horizon comparison
+  # baseline is exactly outcomes.horizons_seconds' own h=300 row -- no new
+  # horizon value is introduced.
+  exit_threshold_sigma: 0.0
+  max_horizon_seconds: 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # gc_ym_rsi_v002.yaml -- reused, not re-derived.
+  min_gap_seconds: 900

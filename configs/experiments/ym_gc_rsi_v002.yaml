@@ -1,0 +1,51 @@
+# EXP-008: single, documented, a priori threshold variant of EXP-003's H002
+# event study (the YM-target/GC-reference inverted configuration), motivated
+# by the same planned alerting workflow as the sibling GC-target variant
+# (EXP-007, gc_ym_rsi_v003.yaml) -- the user wants rarer, higher-conviction
+# divergence events and is comfortable acting on a sparser signal than the
+# sigma=2.0 baseline. This is exactly the same discipline as EXP-002's
+# session-scoping change or EXP-003's target/reference swap: one parameter
+# changed once, a priori, per ADR-0005 -- not a threshold search or
+# optimization loop. Every other sample/universe/features/event/outcomes/
+# session value below is copied unchanged from ym_gc_rsi_v001.yaml; the only
+# new value is `features.divergence.threshold_sigma: 4.0` (was 2.0). Do not
+# mutate ym_gc_rsi_v001.yaml; EXP-003 remains a preserved prior record.
+
+experiment_id: ym_gc_rsi_v002
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: YM.v.0
+  reference:
+    - GC.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 4.0 # EXP-008's only change vs. ym_gc_rsi_v001.yaml (was 2.0)
+    standardize_window: 300 # bar count, not seconds -- same value as ym_gc_rsi_v001.yaml, unchanged
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007); computed on YM's own price series here (H002), not GC's
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # ym_gc_rsi_v001.yaml -- reused, not re-derived (same value EXP-002/
+  # EXP-003/EXP-004 calibrated and used).
+  min_gap_seconds: 900

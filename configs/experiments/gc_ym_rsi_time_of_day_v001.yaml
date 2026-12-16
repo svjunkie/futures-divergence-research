@@ -1,0 +1,73 @@
+# EXP-004: time-of-day falsification split of EXP-002's H001 combined
+# (divergence+RSI) event set, per the docs/hypotheses.md H001 falisfication
+# backlog item "Time-of-day" and CLAUDE.md Section 11. Per ADR-0005, this is
+# NOT threshold tuning -- every features/event/outcomes/session value below
+# is copied unchanged from gc_ym_rsi_v002.yaml. The only new content is the
+# `regime.time_of_day_buckets_utc` section, which buckets already-detected
+# EXP-002 events by their own timestamp; it does not change how those events
+# are detected. Do not mutate gc_ym_rsi_v002.yaml; EXP-002 remains a
+# preserved prior record.
+
+experiment_id: gc_ym_rsi_time_of_day_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007)
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # gc_ym_rsi_v002.yaml -- reused, not re-derived (same value EXP-002/
+  # EXP-003 calibrated and used).
+  min_gap_seconds: 900
+
+regime:
+  # Time-of-day falsification split (EXP-004, docs/hypotheses.md H001
+  # falsification backlog). Three fixed, non-overlapping UTC-hour buckets
+  # covering all 24 hours, chosen from the diurnal liquidity pattern
+  # notebooks/01_data_exploration.ipynb Section 3/4 already characterized
+  # (US session peak ~8am-3pm ET, London-open bump ~2am-8am ET, thin
+  # Asian-session overnight) -- not fit to this experiment's own outcome.
+  #
+  # These are fixed UTC-hour boundaries, EST-referenced, and deliberately
+  # NOT DST-adjusted -- the same class of simplification
+  # `validation.controls.random_time_control`'s own docstring already makes
+  # for its hour-of-day matching (a boundary labeled "8am EST" stays pinned
+  # to the same UTC hour year-round even though EST/EDT shifts by an hour
+  # twice a year, so bucket edges are off by up to an hour for roughly half
+  # the calendar year relative to true local session times). See
+  # `src/trading_research/data/sessions.py`'s `time_of_day_bucket()`
+  # docstring for the same caveat recorded alongside the implementation.
+  #
+  # Boundaries are half-open [start, end) in UTC hour-of-day; the
+  # asian_overnight bucket wraps past midnight (20-23 union 0-6).
+  time_of_day_buckets_utc:
+    us: [13, 20]        # ~8am-3pm EST
+    london: [7, 13]      # ~2am-8am EST
+    asian_overnight: [20, 7]  # the rest (wraps midnight)

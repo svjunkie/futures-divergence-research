@@ -1,0 +1,56 @@
+# EXP-016: H009's direct-forecast ARX model -- session-safe trailing-return
+# lags (autoregressive terms) plus divergence_z/rsi_z (exogenous terms),
+# fit per horizon via OLS, evaluated against a pre-specified "decent fit"
+# bar (docs/hypotheses.md H009, Test plan item 6) BEFORE any classification
+# rule is built on top. See H009 for the full rationale, including why this
+# is OLS-with-session-safe-lags rather than a literal statsmodels.AutoReg
+# call, and why six direct-horizon models rather than an iterative rollout.
+
+experiment_id: gc_arx_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+autoregressive_terms:
+  # Session-scoped trailing_return at each lookback -- this project's own
+  # established horizon values, not newly chosen.
+  lookbacks_seconds: [10, 30, 60]
+
+exogenous_terms:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300 # unchanged from every prior GC divergence config
+  rsi:
+    period: 14 # unchanged
+
+outcomes:
+  horizons_seconds: [10, 30, 60, 120, 180, 300] # unchanged, this project's standard set
+
+split:
+  # Identical dates to every M-series experiment, for comparability --
+  # standardization stats recomputed fresh on this experiment's own
+  # training split, not reused from EXP-013.
+  train_start: "2024-06-01"
+  train_end: "2025-06-01"   # inclusive
+  test_start: "2025-06-02"
+  test_end: "2025-08-31"    # inclusive
+
+model:
+  type: ols_arx # statsmodels sm.OLS, not AutoReg -- see H009's rationale
+  standardize_features: true # each feature's own train-set mean/std
+
+decent_fit_bar:
+  # Fixed a priori (H009 Test plan item 6). H010 (classification rule) is
+  # only drafted/run if this bar is cleared.
+  min_horizons_beating_both_baselines: 4  # of 6
+  min_horizons_with_significant_ar_lag: 4 # of 6, p < 0.05
+  baselines: [zero_return, train_mean_return]
+
+session:
+  min_gap_seconds: 900 # unchanged

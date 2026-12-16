@@ -1,0 +1,12 @@
+# Chronological development / out-of-sample boundary (ADR-0006).
+#
+# Data on or after `sample.out_of_sample_start` must not be used for
+# exploration, feature tuning, event studies, or model selection — only for
+# a final out-of-sample confirmation of an already-finalized result
+# (CLAUDE.md Section 11).
+
+sample:
+  development_start: "2024-06-01"
+  development_end: "2025-08-31"
+  out_of_sample_start: "2025-09-01"
+  out_of_sample_end: "2026-02-01"

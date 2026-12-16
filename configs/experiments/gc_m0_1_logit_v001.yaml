@@ -1,0 +1,67 @@
+# EXP-014: H007's M0.1 -- extends EXP-013's M0 with a single new term,
+# neg_div_sq_z = standardized(min(divergence, 0)^2), motivated by EXP-007's
+# already-existing finding that raising the divergence threshold from
+# sigma=2.0 to sigma=4.0 more than doubled the pooled effect (a convex,
+# not linear, relationship in the negative-divergence direction) -- not by
+# searching over transforms against M0's own calibration table. Every
+# sample/label/split/standardization value below is copied unchanged from
+# gc_m0_logit_v001.yaml (EXP-013's config); do not mutate that file, it
+# remains a preserved prior record. See H007 (docs/hypotheses.md) for the
+# full rationale, including why min(divergence,0)^2 was chosen over a
+# plain (symmetric) divergence^2 term.
+
+experiment_id: gc_m0_1_logit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300 # unchanged from gc_m0_logit_v001.yaml
+
+  rsi:
+    period: 14 # unchanged from gc_m0_logit_v001.yaml
+
+  neg_div_sq:
+    # New for EXP-014: min(divergence, 0)^2, computed from RAW divergence
+    # (not from the already-standardized divergence_z), then standardized
+    # using its own train-set mean/std -- see H007 Test plan item 2.
+    derived_from: divergence
+    transform: "min(x, 0) ** 2"
+
+label:
+  horizon_seconds: 120 # unchanged from gc_m0_logit_v001.yaml
+  cost_bps: 0.5 # unchanged from gc_m0_logit_v001.yaml
+
+split:
+  # Identical to gc_m0_logit_v001.yaml -- reused exactly, not recomputed,
+  # so every M0 number remains the exact baseline M0.1 is compared against.
+  train_start: "2024-06-01"
+  train_end: "2025-06-01"   # inclusive
+  test_start: "2025-06-02"
+  test_end: "2025-08-31"    # inclusive
+
+model:
+  primary:
+    type: logistic_regression # statsmodels Logit
+    features: [divergence_z, rsi_z, neg_div_sq_z]
+    standardize_features: true # z-score each feature using train-set mean/std only (each feature's own stats, not shared)
+  secondary_exploratory:
+    # H007 Test plan item 7 -- NOT the primary claim, reported for
+    # completeness only. Unlike neg_div_sq_z, these terms have no
+    # pre-existing independent motivation.
+    type: logistic_regression
+    features: [divergence_z, rsi_z, neg_div_sq_z, rsi_z_squared, divergence_z_times_rsi_z]
+
+economic_check:
+  probability_cutoff: train_base_rate # same rule and same value as gc_m0_logit_v001.yaml -- the null model is unchanged
+
+session:
+  min_gap_seconds: 900 # unchanged from gc_m0_logit_v001.yaml

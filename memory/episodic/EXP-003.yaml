@@ -1,0 +1,65 @@
+id: EXP-003
+task: >
+  Run the first event study testing H002 (YM/GC divergence + RSI, the
+  target/reference swap of H001), per H002's Test plan (docs/hypotheses.md).
+  Identical event-study methodology to EXP-002 (same 5 comparison groups, 6
+  horizons, session-scoped windows from the start per ADR-0007), a priori
+  config (configs/experiments/ym_gc_rsi_v001.yaml, min_gap_seconds=900
+  reused from EXP-002's calibration, not re-derived), development period
+  only (2024-06-01 - 2025-08-31, ADR-0006), run once, no threshold tuning.
+outcome:
+  h120_mean_return_bps:
+    exp003_combined: 0.076
+    exp003_divergence_only: 0.059
+    exp003_rsi_only: 0.052
+    exp003_all_timestamps: 0.018
+    exp003_random_control: 0.010
+    exp002_combined_reference: 0.179
+  h120_win_probability:
+    exp003_combined: 0.5010
+    exp003_all_timestamps: 0.4901
+    exp003_random_control: 0.4830
+    exp002_combined_reference: 0.5104
+  n_events_raw_independent:
+    divergence_only: 29402
+    rsi_only: 75936
+    combined: 26528
+  combined_mean_return_bps_by_horizon:
+    h10: 0.051
+    h30: 0.040
+    h60: 0.074
+    h120: 0.076
+    h180: 0.053
+    h300: 0.016
+  exp002_combined_mean_return_bps_by_horizon_reference:
+    h10: 0.10
+    h30: 0.12
+    h60: 0.14
+    h120: 0.18
+    h180: 0.22
+    h300: 0.20
+  raw_trigger_overlap: >
+    89.9% of raw divergence-trigger bars had RSI(14) < 50 (219885 / 244633
+    bars), vs. 94.4% in EXP-002 -- divergence and RSI are somewhat less
+    redundant on YM's own history than on GC's.
+  divergence_null_count: 111127 / 7761107 (1.43%), vs. 103502 / 9425052 (1.10%) in EXP-002.
+  literal_comparison_failure: >
+    At h=300s, combined (+0.0156 bps) is below all-timestamps (+0.0291 bps)
+    -- the one horizon of six where H002's directional claim (combined >
+    unconditional) does not hold. EXP-002's combined beat all-timestamps at
+    every horizon with no exceptions.
+lesson: >
+  H002's literal comparison holds at its own stated horizon (h=120s) and at
+  5 of 6 horizons overall -- not a null result. But the effect is
+  materially weaker than H001/EXP-002's at every horizon (8-53% of the
+  magnitude), decays toward zero at long horizons where H001's grows
+  instead, shows a smaller and less durable win-probability separation from
+  50%, and fails the literal directional comparison outright at h=300s.
+  This corroborates H001's mechanism as at least partially gold-specific
+  rather than a generic short-horizon statistical pattern shared by any two
+  correlated diverging futures -- consistent with H002's own Motivation.
+  Status: supported (narrowly, weaker than H001) -- independent of H001's
+  own status, per H002's own literal statement and its own evidence.
+  Economically smaller than an already sub-transaction-cost H001 effect, so
+  no execution simulation is warranted here either.
+artifact: docs/experiments.md#exp-003-first-h002-event-study--ymgc-divergence--rsi-targetreference-swap-of-h001exp-002

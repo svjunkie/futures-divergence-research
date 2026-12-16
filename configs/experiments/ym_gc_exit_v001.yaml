@@ -1,0 +1,55 @@
+# EXP-012: H005's convergence-or-timeout exit rule for H002's mean-reversion
+# event (YM diverges negatively from GC while YM RSI(14) is below 50) --
+# the YM-target/GC-reference counterpart of H003/EXP-009, mirroring how
+# H002/EXP-003 is the target/reference-swapped counterpart of H001/EXP-002.
+# Every sample/universe/features/event/session value below is copied
+# unchanged from ym_gc_rsi_v001.yaml (EXP-003's config, H002's baseline at
+# threshold_sigma=2.0 -- NOT the sigma=4.0 variant used in EXP-008); the
+# only new block is `exit`, copied unchanged from gc_ym_exit_v001.yaml
+# (EXP-009's config) -- same a priori exit-side values, not re-derived for
+# YM.
+
+experiment_id: ym_gc_exit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: YM.v.0
+  reference:
+    - GC.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007); computed on YM's own price series here (H002/H005), not GC's
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+exit:
+  # Identical to gc_ym_exit_v001.yaml (EXP-009) -- same a priori exit-side
+  # values applied to the target's own divergence series (here: YM's), not
+  # re-derived or tuned for the new target instrument.
+  exit_threshold_sigma: 0.0
+  max_horizon_seconds: 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # ym_gc_rsi_v001.yaml -- reused, not re-derived.
+  min_gap_seconds: 900

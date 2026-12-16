@@ -1,0 +1,52 @@
+# EXP-017: H010's classification rule on top of H009/EXP-016's six
+# already-fitted ARX models. Trade when max(predicted_h10...predicted_h300)
+# > cost_bps, exit at h* = argmax. Includes a single-horizon control rule
+# (h=120) specifically to detect the "winner's curse" effect flagged in
+# H009/H010's own Motivation -- taking a max over several correlated
+# forecasts is mechanically biased toward exceeding a fixed bar more often
+# than any single honest forecast would. Every value below is copied
+# unchanged from gc_arx_v001.yaml (EXP-016's config) except the new
+# `classification_rule` block. See H010 (docs/hypotheses.md) for the full
+# rationale and the pre-specified support criteria.
+
+experiment_id: gc_arx_classify_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31"
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+autoregressive_terms:
+  lookbacks_seconds: [10, 30, 60] # unchanged from gc_arx_v001.yaml
+
+exogenous_terms:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300
+  rsi:
+    period: 14
+
+outcomes:
+  horizons_seconds: [10, 30, 60, 120, 180, 300] # unchanged
+
+split:
+  # Identical to gc_arx_v001.yaml -- reuses EXP-016's already-fitted
+  # models unchanged; this experiment does not refit anything.
+  train_start: "2024-06-01"
+  train_end: "2025-06-01"
+  test_start: "2025-06-02"
+  test_end: "2025-08-31"
+
+classification_rule:
+  cost_bps: 0.5 # same a priori value as H006, reused for consistency
+  control_horizon_seconds: 120 # H001's original stated horizon, not chosen post hoc
+  support_criteria:
+    a_mean_realized_return_at_h_star_exceeds_cost_bps: true
+    b_r_multi_mean_realized_return_gte_r_single: true
+
+session:
+  min_gap_seconds: 900

@@ -1,0 +1,74 @@
+# EXP-002: re-run of EXP-001's H001 event study under session-scoped return
+# windows (ADR-0007). Same sample/universe/features/event/outcomes as
+# gc_ym_rsi_v001.yaml -- the only new parameter is `session.min_gap_seconds`.
+# Do not mutate gc_ym_rsi_v001.yaml; EXP-001 remains a preserved prior record
+# under the pre-session-scoping methodology.
+
+experiment_id: gc_ym_rsi_v002
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007)
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), forwarded to
+  # data.sessions.session_id() separately for GC and YM (each series gets
+  # its own session numbering -- see divergence.py's session-awareness
+  # docstring for why raw session ids are never compared across series).
+  #
+  # Calibrated from notebooks/01_data_exploration.ipynb's gap
+  # characterization, extended with a finer-grained breakdown of the
+  # 5-60-minute range specifically to place this threshold (see
+  # notebooks/04_rsi_event_study_sessions.ipynb Section 1). Summary of the
+  # evidence (GC / YM row counts, ~13.5M / ~10.2M rows total):
+  #
+  #   gap bucket        GC count   YM count
+  #   5-8 min                 145        122
+  #   8-10 min                  44         12
+  #   10-15 min                 38         13
+  #   15-30 min                 24          4
+  #   30-50 min                  9          0
+  #   50-59 min                  2          0
+  #   59-61 min (daily halt)   323        322
+  #   >61 min (incl. weekend) 110        108
+  #
+  # min_gap_seconds=900 (15 minutes) is chosen because it sits comfortably
+  # above the ordinary intra-session sparsity and the mild roll-period
+  # gap-fragmentation tail (both of which resolve almost entirely within
+  # 5-10 minutes: 189/134 of the 5-15min-bucket total for GC/YM already
+  # falls below 10 minutes) and comfortably (45 minutes of margin) below
+  # the ~60-minute daily maintenance halt, which is where the gap
+  # distribution's real structural cluster sits (323/322 gaps landing in a
+  # tight 59-61 minute band, vs. a near-empty 30-59 minute range with only
+  # 2-9 events across the whole ~15-month sample). This value was chosen
+  # from the gap distribution alone, before any event-study result was
+  # inspected -- not tuned to produce a particular outcome (same discipline
+  # as gc_ym_rsi_v001.yaml's parameters).
+  min_gap_seconds: 900

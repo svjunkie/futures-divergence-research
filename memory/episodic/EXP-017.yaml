@@ -1,0 +1,179 @@
+id: EXP-017
+task: >
+  H010's classification rule built on top of H009/EXP-016's six already-fitted
+  ARX models -- trade when max(predicted_h10...predicted_h300) > 0.5 bps cost
+  bar, exiting at h* = argmax. Includes a single-horizon control rule
+  (predicted_h120 > 0.5 bps only) specifically to detect whether the
+  multi-horizon max rule's apparent edge is real or a "winner's curse"
+  artifact of taking a max over six correlated, noisy forecasts (H009/H010's
+  own Motivation). No models were refit -- EXP-016's six sm.OLS fits were
+  reproduced exactly (identical data load, AR-lag/exogenous feature
+  construction, train-split standardization, per-horizon fits) and the
+  refit coefficients were asserted to match EXP-016's recorded values before
+  anything downstream was trusted. Config:
+  configs/experiments/gc_arx_classify_v001.yaml (experiment_id:
+  gc_arx_classify_v001; identical sample/AR-lag/exogenous/split parameters to
+  EXP-016's gc_arx_v001.yaml, plus the new classification_rule block: cost
+  bar 0.5 bps, control horizon 120s, both pre-specified support criteria).
+  No new library code or tests were added. Notebook:
+  notebooks/19_arx_classification_rule.ipynb (executed fully, top-to-bottom,
+  no errors). Out-of-sample holdout (2025-09-01 onward, ADR-0006) never
+  touched -- this experiment only uses the development-period test split
+  (2025-06-02-2025-08-31), same as EXP-016.
+outcome:
+  coefficient_spot_check:
+    note: >
+      trailing_return_10_z and trailing_return_60_z coefficients checked at
+      all six horizons (a superset of the "a couple of horizons" asked for),
+      against memory/episodic/EXP-016.yaml's coefficient_table, rtol=1e-3.
+      All 12 comparisons matched (relative differences 3.7e-9 to 1.15e-6,
+      i.e. floating-point-level agreement, not approximate). Full refit
+      coefficient table (all six horizons, all five features + const)
+      reproduced EXP-016's recorded values throughout, not just the two
+      spot-checked terms.
+    all_match: true
+  common_evaluation_sample:
+    n: 1907174
+    comparison_to_exp016_h300_test_n:
+      exp016_h300_test_n: 1907174
+      reduction_rows: 0
+      reduction_pct: 0.0
+      note: >
+        The intersection of all six horizons' non-null conditions collapsed
+        to exactly EXP-016's own h=300 test-set n -- expected, since
+        forward_return null counts grow monotonically with horizon under
+        session-scoping (h=10: 1,396 nulls; h=300: 19,220 nulls, out of
+        9,425,052 raw GC bars), so every row with a non-null h=300 forward
+        return also has all five shorter horizons' forward returns non-null.
+        Satisfies the task's own "should be <= 1,907,174" check (here, with
+        equality).
+  r_multi:
+    cost_bar_bps: 0.5
+    cost_bar_fractional: 0.00005
+    n_flagged: 2307
+    pct_of_common_sample: 0.1210
+    h_star_distribution:
+      "10": {count: 0, pct_of_flagged: 0.0}
+      "30": {count: 0, pct_of_flagged: 0.0}
+      "60": {count: 0, pct_of_flagged: 0.0}
+      "120": {count: 145, pct_of_flagged: 6.29}
+      "180": {count: 11, pct_of_flagged: 0.48}
+      "300": {count: 2151, pct_of_flagged: 93.24}
+    h_star_tie_break_rule: >
+      np.argmax over horizons ordered ascending [10,30,60,120,180,300] --
+      an exact tie resolves to the shortest tied horizon. Documented,
+      deliberate choice, not an arbitrary implementation artifact.
+    economic_evaluation_at_h_star:
+      n: 2307
+      mean_bps: -0.05952951933034359
+      median_bps: 1.4506629529686954
+      win_prob: 0.5335934113567403
+      mean_dollars_per_contract: -2.0133580882543236
+      price_basis_mean_close: 3382.1172
+    context_realized_return_all_six_horizons_for_r_multi_flagged_rows:
+      "10": {mean_bps: -0.155432, median_bps: 0.579996, win_prob: 0.5427}
+      "30": {mean_bps: -0.034501, median_bps: 1.480253, win_prob: 0.5691}
+      "60": {mean_bps: 0.486836, median_bps: 2.339729, win_prob: 0.6151}
+      "120": {mean_bps: -0.613747, median_bps: 1.181300, win_prob: 0.5418}
+      "180": {mean_bps: 0.241978, median_bps: 2.075304, win_prob: 0.5691}
+      "300": {mean_bps: 0.074020, median_bps: 1.187049, win_prob: 0.5280}
+      note: >
+        Several horizons other than the row's own selected h* show a
+        positive mean for these same flagged rows (h=60, h=180, and even
+        h=300 itself at +0.074 bps conditional-on-flagged) -- h*'s mixed
+        mean (-0.0595 bps) nets negative because h*=300 dominates selection
+        (93.24%) but that subset's own conditional mean is smaller than the
+        pooled h=300 context figure, combined with the h*=120 subset's own
+        -0.614 bps contribution.
+  r_single:
+    control_horizon_seconds: 120
+    cost_bar_bps: 0.5
+    n_flagged: 1664
+    pct_of_common_sample: 0.0872
+    economic_evaluation:
+      n: 1664
+      mean_bps: -1.463558617683337
+      median_bps: 1.0287066552461255
+      win_prob: 0.5330528846153846
+      mean_dollars_per_contract: -49.49926714837555
+      price_basis_mean_close: 3382.1172
+  winners_curse_mechanical_signature:
+    r_multi_flagged_pct: 0.1210
+    r_single_flagged_pct: 0.0872
+    ratio_r_multi_over_r_single: 1.386
+    interpretation: >
+      The mechanical signature is present (R_multi fires 1.386x more often
+      than R_single from the same common sample), consistent with a max
+      over six correlated forecasts crossing a fixed bar more readily than
+      a single honest one. But the realized-quality half of the winner's-
+      curse prediction does not hold on this sample: R_multi's realized
+      loss at h* (-0.0595 bps) is smaller in magnitude, not larger, than
+      R_single's (-1.4636 bps) -- a mixed result, not a clean confirmation
+      of winner's-curse degradation.
+  support_criteria:
+    criterion_a_mean_realized_return_at_h_star_positive_and_exceeds_cost_bar:
+      r_multi_mean_bps: -0.05952951933034359
+      cost_bar_bps: 0.5
+      result: FAIL
+    criterion_b_r_multi_mean_gte_r_single_mean:
+      r_multi_mean_bps: -0.05952951933034359
+      r_single_mean_bps: -1.463558617683337
+      result: PASS
+    overall_verdict: NOT_SUPPORTED
+  headline_verdict: >
+    H010 is NOT SUPPORTED under its own pre-specified, unsoftened criteria.
+    Criterion (a) fails decisively -- R_multi's mean realized return at h*
+    is negative (-0.0595 bps), nowhere near the 0.5 bps cost bar -- and a
+    single failed criterion is sufficient regardless of criterion (b), which
+    does pass (R_multi's realized loss is smaller than R_single's). The h*
+    distribution is heavily concentrated (93.24% h=300, 6.29% h=120, 0.48%
+    h=180, 0% h=10/30/60) and traceable directly to the fitted intercept
+    term growing monotonically with horizon (7.6e-08 at h=10 to 3.23e-06 at
+    h=300) -- this is close to "a single-horizon (h=300) rule with extra
+    steps," not evidence the model finds distinct row-varying opportunities
+    across horizons. The winner's-curse mechanical signature (R_multi fires
+    1.386x more often than R_single) is present as predicted, but the
+    realized-quality comparison is the opposite of what a clean winner's-
+    curse story predicts (R_multi's loss is 24x smaller in magnitude than
+    R_single's, not larger) -- a genuinely mixed, sample-specific result
+    rather than a clean confirmation either way. Economically, both rules
+    lose money on a per-trade basis (R_multi -$2.01/contract, R_single
+    -$49.50/contract against a >= $10/contract plausible round-trip cost
+    bar) and both flag a tiny fraction of the common sample (0.12% and
+    0.09% respectively), so neither rule is operationally interesting
+    regardless of the pass/fail verdict.
+  economic_magnitude_context:
+    plausible_round_trip_cost_dollars_per_contract: ">=10.00 (one tick, before commissions/slippage/latency)"
+    r_multi_mean_dollars_per_contract: -2.0133580882543236
+    r_single_mean_dollars_per_contract: -49.49926714837555
+  pytest_total: 192
+  ruff_check: clean
+lesson: >
+  Clearing H009's fit-quality bar authorized building H010, but the
+  classification rule built on top of it is not tradable and does not
+  survive its own pre-specified criteria: both rules lose money on realized
+  out-of-sample returns, and R_multi's apparent structure (a max over six
+  horizons) collapses almost entirely into "predict at h=300" once the h*
+  distribution is examined -- the model's growing intercept term across
+  horizons, not genuine incremental cross-horizon information, drives most
+  of R_multi's flagging behavior. The winner's-curse concern flagged in
+  H009/H010's own Motivation is only half-confirmed: the mechanical
+  signature (higher flagged rate) is present, but the realized-quality
+  degradation the winner's-curse story predicts is not -- on this
+  particular sample R_multi's selection happened to land on the
+  less-bad option, not the worst one, which is itself a useful caution
+  against treating "fires more often" as automatically meaning "worse,"
+  and argues for a second fold before generalizing this specific finding.
+  Combined with H009's own already-tiny absolute RMSE/MAE improvements,
+  this closes out the ARX/classification-rule line of work started in H009
+  with a clear negative result: real, detectable autoregressive structure
+  exists in this data, but it does not translate into a tradable rule at
+  this cost bar, sample, or model specification. Process note: because the
+  flagged samples here are two to three orders of magnitude smaller than
+  every prior M-series/ARX evaluation sample (2,307 and 1,664 rows vs.
+  millions), and 93% of R_multi's flags concentrate on a single horizon,
+  this result is more exposed to a reversed-fold check than EXP-013-016's
+  dense, all-bars samples were -- any future revisit of this rule family
+  should prioritize a second fold (per EXP-015/H008's own lesson) before
+  this specific verdict is treated as more than a first-pass read.
+artifact: notebooks/19_arx_classification_rule.ipynb

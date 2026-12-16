@@ -1,0 +1,78 @@
+# EXP-023 (docs/experiments.md): H011 Test plan Step 5 -- two-fold
+# confirmation of EXP-022's positive M0+H011 result, per H008's standard
+# (docs/hypotheses.md H008, notebooks/17_m0_2_two_fold.ipynb). EXP-022
+# already fit M0+H011 once, on the standard 2024-06-01--2025-06-01
+# (train) / 2025-06-02--2025-08-31 (test) split, and found a positive
+# result. Simply re-reporting that same split's numbers would not be a
+# new test (CLAUDE.md Section 2.8) -- this config adds a second, reversed
+# fold (Fold B: train on what was previously the test period, test on
+# what was previously the train period), with every standardization
+# statistic and model coefficient refit entirely fresh on that fold's own
+# training data.
+#
+# Identical to gc_h011_logit_v001.yaml (EXP-022) except: a `folds` block
+# replaces the single `split` block. Every feature/label/model parameter
+# is unchanged -- not re-tuned here.
+
+experiment_id: gc_h011_logit_v002
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+    - ZN.v.0
+    - 6E.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300
+
+  rsi:
+    period: 14
+
+  cross_asset_residual:
+    return_lookback_seconds: 1
+    regression_window_sessions: 20
+    standardize_window: 300
+
+label:
+  horizon_seconds: 120
+  cost_bps: 0.5
+
+folds:
+  # Fold A: EXP-022's original split -- reproduced here ONLY as a pipeline
+  # sanity check (must match EXP-022's recorded numbers exactly). Its
+  # result is NOT evidence for H011.
+  fold_a:
+    train_start: "2024-06-01"
+    train_end: "2025-06-01"
+    test_start: "2025-06-02"
+    test_end: "2025-08-31"
+  # Fold B: roles reversed. This is H011 Test plan Step 5's actual test --
+  # standardization and every model coefficient are refit entirely fresh
+  # on Fold B's own training data (no reuse of Fold A's/EXP-022's stats).
+  fold_b:
+    train_start: "2025-06-02"
+    train_end: "2025-08-31"
+    test_start: "2024-06-01"
+    test_end: "2025-06-01"
+
+model:
+  m0: [divergence_z, rsi_z] # refit per-fold, as each fold's own nested null for the M0+H011 LR test
+  m0_h011: [divergence_z, rsi_z, cross_asset_residual_z]
+  standardize_features: true # each feature's own mean/std, computed on that fold's own training data only
+
+confirmation_criteria:
+  # H008's exact four-criterion standard, adopted unchanged (H011 Test
+  # plan Step 5 explicitly names "H008's standard"). All four must pass
+  # on Fold B for H011's Step-4 result to be treated as confirmed, not
+  # merely exploratory.
+  alpha: 0.05
+
+session:
+  min_gap_seconds: 900

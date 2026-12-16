@@ -1,0 +1,87 @@
+id: EXP-004
+task: >
+  Time-of-day falsification split of H001's combined-condition event set,
+  per the docs/hypotheses.md H001 falsification backlog item "Time-of-day"
+  and CLAUDE.md Section 11. Reuses EXP-002's exact combined
+  (divergence+RSI) event detection unchanged (threshold_sigma=2.0,
+  rsi_period=14/threshold=50, cooldown_seconds=300, session-scoped windows
+  per ADR-0007 with min_gap_seconds=900, same 6 horizons, development
+  period only, ADR-0006). Not threshold tuning (ADR-0005): buckets three
+  fixed UTC-hour session windows chosen from
+  notebooks/01_data_exploration.ipynb's existing GC/YM diurnal liquidity
+  characterization, not fit to this experiment's outcome
+  (configs/experiments/gc_ym_rsi_time_of_day_v001.yaml,
+  notebooks/06_time_of_day_falsification.ipynb). Buckets each combined
+  event by its own UTC-hour (US 13-20, London 07-13, Asian/overnight
+  20-07, via the new src/trading_research/data/sessions.py
+  time_of_day_bucket()), then re-runs the session-scoped event study per
+  bucket, comparing against both the overall EXP-002 combined result and
+  each bucket's own local (bucketed) all-timestamps baseline.
+outcome:
+  overall_combined_reference_h120_mean_return_bps: 0.179
+  overall_combined_reference_h120_n: 31467
+  n_events_by_bucket:
+    us: 11397
+    london: 8983
+    asian_overnight: 11138
+  combined_mean_return_bps_by_bucket_and_horizon:
+    us:
+      h10: 0.071
+      h30: 0.082
+      h60: 0.089
+      h120: 0.130
+      h180: 0.152
+      h300: 0.169
+    london:
+      h10: 0.108
+      h30: 0.121
+      h60: 0.112
+      h120: 0.145
+      h180: 0.232
+      h300: 0.166
+    asian_overnight:
+      h10: 0.136
+      h30: 0.162
+      h60: 0.208
+      h120: 0.257
+      h180: 0.293
+      h300: 0.255
+  h120_win_probability_by_bucket:
+    us: 0.5090
+    london: 0.5004
+    asian_overnight: 0.5199
+    overall_combined_reference: 0.5104
+  vs_overall_combined_bps_h120:
+    us: -0.049
+    london: -0.034
+    asian_overnight: +0.078
+  vs_local_all_timestamps_baseline_bps_h120:
+    us: +0.142
+    london: +0.172
+    asian_overnight: +0.207
+  all_18_bucket_horizon_cells_positive: true
+  no_bucket_horizon_reversal_or_null: true
+lesson: >
+  H001's combined-condition effect survives a session-bucket split intact:
+  every one of 18 (bucket x horizon) cells is positive, and every bucket
+  beats its own local (bucketed) all-timestamps baseline at every horizon
+  -- not just the single global EXP-002 baseline. The effect is not
+  concentrated in one session; if anything it is weakest (not absent) in
+  the highest-liquidity US session and strongest in the thin
+  Asian/overnight session, with London in between close to the overall
+  reference -- roughly a 2x magnitude gradient between the weakest and
+  strongest buckets. Event counts split roughly evenly (11,397 / 8,983 /
+  11,138), none near a fragility threshold. This is evidence against
+  H001's effect being an artifact of a specific session's liquidity
+  pattern (e.g. the London-open bump or US-session macro flow), though the
+  real magnitude variation across sessions is itself worth carrying into
+  future liquidity/volatility-regime falsification work -- the strongest
+  bucket (Asian/overnight) is also the thinnest-liquidity one, so a larger
+  raw-price effect there is not obviously inconsistent with worse
+  achievable execution once realistic spread/slippage is applied.
+  Economically unchanged: even the strongest bucket's largest effect
+  (+0.293 bps, Asian/overnight at h=180s) remains well under a plausible
+  GC round-trip transaction cost, so no execution simulation is warranted
+  by this split either. Resolves the "Time-of-day" item in the H001
+  falsification backlog.
+artifact: notebooks/06_time_of_day_falsification.ipynb

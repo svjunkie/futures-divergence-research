@@ -1,0 +1,182 @@
+id: EXP-013
+task: >
+  H006's M0 baseline (CLAUDE.md Section 10) -- a logistic regression using
+  GC's own continuous divergence (D_t) and RSI(14) as predictors, fit
+  against Y_t = 1{forward_return_120s > 0.5 bps}, evaluated over every GC
+  timestamp with non-null D_t/RSI(14)/label -- not H001's sparse
+  divergence-triggered event set (H006 Test plan item 3). This is the
+  project's first statistical-modeling experiment (not another event
+  study). Two new, fully-tested library modules were added:
+  `backtest.labels.exceeds_cost_label` (null-propagating binary label from
+  a fractional forward return and a bps cost bar) and
+  `validation.calibration` (`log_loss`, `brier_score`, `calibration_table`,
+  `likelihood_ratio_test` -- pure numpy/scipy/polars, no scikit-learn).
+  Config: `configs/experiments/gc_m0_logit_v001.yaml`
+  (`experiment_id: gc_m0_logit_v001`), every parameter (label
+  horizon=120s/cost=0.5bps, train/test split dates, standardization,
+  economic-check cutoff rule) fixed a priori. Data loading (Sections 1-2)
+  reused verbatim from `notebooks/04_rsi_event_study_sessions.ipynb`.
+  Notebook: `notebooks/15_m0_baseline.ipynb` (executed fully, top-to-bottom,
+  no errors).
+outcome:
+  new_modules:
+    - src/trading_research/backtest/labels.py
+    - src/trading_research/validation/calibration.py
+  new_tests:
+    - tests/test_labels.py (9 tests)
+    - tests/test_calibration.py (17 tests)
+  pytest_total: 192  # was 166 before this experiment; +26 new tests
+  data_load:
+    gc_rows: 9425052
+    ym_rows: 7761107
+    gc_sessions: 357
+    ym_sessions: 325
+  feature_null_counts:
+    divergence: 103502
+    rsi: 14
+    fwd_return_120s: 9042
+    label: 9042
+  evaluation_sample:
+    n: 9312564
+    pct_of_raw_gc_bars: 98.81
+    label_prevalence: 0.440019
+  train_test_split:
+    train_start: "2024-06-01"
+    train_end: "2025-06-01"
+    test_start: "2025-06-02"
+    test_end: "2025-08-31"
+    n_train: 7402980
+    n_test: 1909584
+    train_prevalence: 0.438315
+    test_prevalence: 0.446626
+    prevalence_delta_test_minus_train: 0.008311
+    overlap_and_boundary_assertions: passed
+  standardization:
+    divergence_train_mean: 0.000009
+    divergence_train_std: 1.072901
+    rsi_train_mean: 50.131962
+    rsi_train_std: 11.757956
+  m0_fit:
+    n_obs: 7402980
+    pseudo_r_squared: 0.0004316
+    coefficients:
+      const: {value: -0.248152, std_err: 0.000741, p_value: 0.0, sign: negative}
+      divergence_z: {value: -0.006793, std_err: 0.000964, p_value: 1.786716e-12, sign: negative}
+      rsi_z: {value: -0.044420, std_err: 0.000964, p_value: 0.0, sign: negative}
+    sign_check_vs_h001: >
+      Both divergence_z and rsi_z are negative, exactly as H001's own
+      event-study result would predict (more negative divergence / lower
+      RSI -> higher probability of the label). Both highly statistically
+      significant given the ~7.4M-row training set, but effect sizes are
+      tiny (odds ratios 0.9932 and 0.9566 per standard deviation).
+    null_model_sanity_check: >
+      Explicitly-fit intercept-only Logit predicts exactly the training
+      base rate (0.438315) for every row, in-sample and out-of-sample --
+      confirmed via np.allclose, atol=1e-9.
+  likelihood_ratio_test:
+    df_diff: 2
+    statsmodels_builtin:
+      llf_full: -5072682.818839
+      llnull_internal: -5074873.128343
+      llr_stat: 4380.619006
+      llr_pvalue: 0.0
+    explicit_null_model:
+      llf_null: -5074873.128324
+      matches_statsmodels_llnull: true
+      delta: -1.894e-05
+    own_cross_check_calibration_module:
+      lr_stat: 4380.618968339637
+      df_diff: 2
+      p_value: 0.0
+      lr_stat_matches_statsmodels_llr: true
+      lr_stat_delta: -3.789e-05
+      p_value_matches_statsmodels_llr_pvalue: true
+    verdict: statsmodels built-in and the independent hand-rolled cross-check agree.
+  out_of_sample_evaluation:
+    null_predicted_proba: 0.438315  # confirmed == train base rate, out-of-sample too
+    log_loss:
+      m0: 0.686970
+      null: 0.687579
+      improvement: 0.000609
+      m0_beats_null: true
+    brier_score:
+      m0: 0.246919
+      null: 0.247220
+      improvement: 0.000301
+      m0_beats_null: true
+    calibration_table:
+      n_bins: 10
+      test_n: 1909584
+      bins_n_each: ~190959
+      gap_range: [-0.030104, -0.001049]  # (bin9, bin1) -- all 10 bins negative (underconfident)
+      pattern: >
+        Every bin has mean_predicted_proba < realized_frequency (M0 is
+        systematically underconfident), and the gap magnitude grows
+        monotonically toward the highest-probability bin: -0.0010 to
+        -0.0049 across bins 0-8, widening to -0.0301 in bin 9 (the top
+        decile of predicted probability) -- M0 understates the label
+        probability most severely exactly where its own signal is
+        strongest.
+      mean_abs_gap: 0.008325
+      max_abs_gap: 0.030104
+  economic_sanity_check:
+    probability_cutoff_rule: train_base_rate
+    probability_cutoff_value: 0.438315
+    n_flagged: 944504
+    pct_of_test_set_flagged: 49.46
+    test_mean_close_price: 3382.1295
+    flagged_mean_fwd_return_bps: 0.1357
+    unconditional_mean_fwd_return_bps: 0.0469
+    flagged_mean_dollars_per_contract: 4.59
+    unconditional_mean_dollars_per_contract: 1.58
+    dollar_difference: 3.00
+    note: >
+      Sanity check only, not a backtest -- no position sizing, execution
+      simulation, or monthly/annualized extrapolation performed. Both
+      figures remain far below any plausible GC round-trip transaction
+      cost.
+  headline_verdict: >
+    M0 beats the intercept-only null out-of-sample on both log loss and
+    Brier score, with coefficients signed as H001 predicts and a training-
+    set LR test that is essentially certain (p ~ 0, independently
+    cross-checked). But every effect size is tiny: pseudo-R^2 = 0.00043,
+    odds ratios within a few percent of 1.0, log-loss/Brier improvements in
+    the fourth decimal place, and a calibration table showing a real,
+    monotonically-growing underconfidence pattern rather than clean
+    calibration. This is H001's own "statistically real, economically
+    negligible" conclusion, now independently reproduced in a genuinely
+    different (dense-sample, continuous-feature, probabilistic) framework
+    rather than an event study.
+lesson: >
+  M0 is the first evidence in this project that the divergence/RSI
+  relationship is not merely an artifact of H001's own boolean-threshold
+  event definition -- a dense, continuous-feature logistic regression
+  finds the same signed, statistically significant relationship over every
+  GC timestamp with valid features (9.3M rows), with an out-of-sample
+  improvement over the null on both proper scoring rules. That is a
+  meaningfully stronger form of evidence than "the effect held up under
+  additional event-study falsification tests," since it doesn't depend on
+  H001's original threshold choice at all. At the same time, the
+  calibration table is the most informative single output here: rather
+  than uniform small miscalibration, the underconfidence gap triples from
+  the bottom to the top decile of predicted probability (-0.001 to -0.030)
+  -- suggesting M0's linear-in-standardized-features functional form is
+  leaving real, structured information on the table specifically in the
+  region where the signal is strongest, i.e. a non-linear or interaction
+  term (a natural M1/M2 candidate, or a revisit of M0's own functional
+  form) might recover more of it. The economic sanity check's ~3x
+  flagged-vs-unconditional return ratio (+0.136 vs +0.047 bps) is directly
+  consistent with this: M0 is finding real signal, just of a magnitude an
+  order of magnitude below anything resembling a tradable edge. Process
+  note: since the evaluation sample is the full dense GC series (not a
+  cooldown-deduplicated event set), the previous notebooks' independent-
+  event-count concerns (CLAUDE.md Section 2.8 overlapping-event inflation)
+  do not directly apply to n=9.3M here in the same way -- but this also
+  means M0's huge n makes coefficient p-values close to meaningless as an
+  economic-significance signal on their own (a textbook case of
+  statistical significance at scale swamping practical significance),
+  which is exactly why the notebook leads with log loss/Brier/calibration/
+  economic-dollar figures rather than p-values, per CLAUDE.md Section 10's
+  own instruction not to lead with classification accuracy or p-values
+  alone.
+artifact: notebooks/15_m0_baseline.ipynb

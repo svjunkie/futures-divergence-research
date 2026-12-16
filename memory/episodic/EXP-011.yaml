@@ -1,0 +1,184 @@
+id: EXP-011
+task: >
+  H003's convergence-or-timeout exit rule (already tested at
+  `threshold_sigma=2.0` in EXP-009) re-run at `divergence_threshold_sigma=
+  4.0` instead -- the same single, documented, a priori parameter change
+  EXP-007 already applied to H001's plain event study (ADR-0005 discipline,
+  same class of change as EXP-002's session-scoping or EXP-007's own
+  entry-side threshold change). Reuses H001/EXP-002's entry-side pipeline
+  unchanged except for the threshold value, and the already-implemented/
+  tested `signals.gc_mean_reversion.convergence_trigger` and
+  `backtest.exits.first_passage_exit` for the exit-rule machinery -- no
+  library code added or modified. Config:
+  `configs/experiments/gc_ym_exit_sigma4_v001.yaml`
+  (`experiment_id: gc_ym_exit_sigma4_v001`), identical to EXP-009's
+  `gc_ym_exit_v001.yaml` except `features.divergence.threshold_sigma: 4.0`
+  (was 2.0). Notebook: `notebooks/13_convergence_exit_sigma4.ipynb`
+  (structurally near-identical to EXP-009's `notebooks/11_convergence_exit.ipynb`,
+  executed fully, top-to-bottom, no errors).
+outcome:
+  combined_events_raw_independent: 1740
+  combined_events_assertion_note: >
+    Sanity-check target (1,740) taken from EXP-007's own already-verified
+    saved output (`notebooks/09_gc_ym_sigma4_time_of_day.ipynb` cell 10:
+    "sigma=4.0 raw independent combined events: 1,740"). This notebook's
+    independent recomputation matched exactly; assertion passed with no
+    adjustment needed (unlike EXP-009, which found and corrected a
+    mismatched target).
+  session_safe_filter:
+    n_before: 1740
+    n_after: 1738
+    n_dropped: 2
+    pct_dropped: 0.115
+    note: >
+      A much smaller drop rate than EXP-009's 0.371% (117/31,518) -- at this
+      much smaller sample, only 2 of 1,740 raw events had their h=300s
+      session-scoped forward return fall across a session boundary. Consistent
+      with a roughly constant per-event boundary-crossing probability rather
+      than a rate that scales with n.
+  exit_reason_distribution:
+    converged: {count: 1735, pct: 99.827388}
+    timeout: {count: 3, pct: 0.172612}
+    undefined: {count: 0, pct: 0.0}
+  convergence_exit_result:
+    overall:
+      n: 1738
+      mean_return_bps: 0.2803
+      median_return_bps: 0.6058
+      win_probability: 0.5759
+      ci_95_bps: [0.0199, 0.5408]
+      mean_holding_seconds: 39.20
+      median_holding_seconds: 31.00
+    converged_only:
+      n: 1735
+      mean_return_bps: 0.2813
+      median_return_bps: 0.6066
+      win_probability: 0.5764
+      ci_95_bps: [0.0204, 0.5421]
+      mean_holding_seconds: 38.73
+      median_holding_seconds: 31.00
+    timeout_only:
+      n: 3
+      mean_return_bps: -0.2678
+      median_return_bps: -0.8847
+      win_probability: 0.3333
+      ci_95_bps: [-2.3195, 1.7839]
+      mean_holding_seconds: 308.33
+      median_holding_seconds: 311.00
+      note: >
+        n=3 is far below the project's ~20-30 event fragility threshold --
+        reported for completeness only, not treated as informative on its
+        own. Handled gracefully (no divide-by-zero / errors) in the
+        notebook's reporting code, and would have been handled gracefully
+        even at n=0 had that occurred.
+  fixed_horizon_baseline_same_event_set:
+    n_all_horizons: 1738  # asserted identical to safe_events across all 6 horizons, no further shrinkage
+    h10:  {mean_return_bps: 0.2700, win_probability: 0.523590, return_per_60s_bps: 1.620200}
+    h30:  {mean_return_bps: 0.2446, win_probability: 0.520138, return_per_60s_bps: 0.489267}
+    h60:  {mean_return_bps: 0.2510, win_probability: 0.515535, return_per_60s_bps: 0.251000}
+    h120: {mean_return_bps: 0.4474, win_probability: 0.544304, return_per_60s_bps: 0.223700}
+    h180: {mean_return_bps: 0.3097, win_probability: 0.537975, return_per_60s_bps: 0.103233}
+    h300: {mean_return_bps: 0.3286, win_probability: 0.533372, return_per_60s_bps: 0.065720}
+  convergence_exit_return_per_60s_bps: 0.429122
+  mean_return_head_to_head:
+    beats_h10: true    # delta +0.0103 bps
+    beats_h30: true    # delta +0.0357 bps
+    beats_h60: true    # delta +0.0294 bps
+    beats_h120: false  # delta -0.1671 bps
+    beats_h180: false  # delta -0.0294 bps
+    beats_h300: false  # delta -0.0483 bps
+    horizons_beaten_count: "3 of 6"
+    note: >
+      Same qualitative split as EXP-009 (sigma=2.0): beats the three
+      shortest fixed horizons, loses to the three longest.
+  return_per_60s_head_to_head:
+    beats_h10: false   # fixed 1.6202 bps/60s > convergence 0.4291 bps/60s
+    beats_h30: false   # fixed 0.4893 bps/60s > convergence 0.4291 bps/60s
+    beats_h60: true
+    beats_h120: true
+    beats_h180: true
+    beats_h300: true
+    horizons_beaten_count: "4 of 6"
+    note: >
+      Weaker than EXP-009's 5-of-6 (which lost only to h10) -- at sigma=4.0
+      the convergence exit also loses to h30 on capital efficiency, not just
+      h10. h10 and h30's fixed-horizon rates are both elevated at sigma=4.0
+      (short-window rate artifacts), pulling this comparison down relative
+      to EXP-009.
+  exp009_context_comparison:
+    threshold_sigma_2_0:
+      n: 31401
+      mean_return_bps: 0.1728
+      median_return_bps: 0.3917
+      win_probability: 0.5708
+      mean_holding_seconds: 39.424923
+      pct_converged: 99.914015
+      ci_95_bps: [0.1438, 0.2018]
+    threshold_sigma_4_0_this_experiment:
+      n: 1738
+      mean_return_bps: 0.2803
+      median_return_bps: 0.6058
+      win_probability: 0.5759
+      mean_holding_seconds: 39.20
+      pct_converged: 99.827388
+      ci_95_bps: [0.0199, 0.5408]
+    replication_assessment: >
+      Directionally consistent with EXP-009's qualitative pattern on every
+      axis checked: convergence is still fast and dominant (99.83% before
+      the 300s cap vs. EXP-009's 99.91%; median holding 31s vs. 32s), win
+      probability is still well above any fixed horizon's own win
+      probability (57.59% vs. fixed-horizon range 51.55%-54.43%), and the
+      convergence exit still loses the raw-mean-return race only to the
+      three longest fixed horizons, never to the three shortest -- the same
+      3-of-6 split as EXP-009. The mean return is also larger at sigma=4.0
+      than sigma=2.0 (+0.2803 vs +0.1728 bps), consistent with EXP-007's
+      finding that the entry-anchored effect is larger at sigma=4.0 at
+      every horizon. One real (not just noise) difference: capital
+      efficiency (return-per-60s) is weaker relative to fixed horizons than
+      at sigma=2.0 -- 4 of 6 beaten here vs. 5 of 6 in EXP-009, because both
+      h10 and h30's fixed-horizon rates are elevated at sigma=4.0. Given
+      the ~18x smaller n (1,738 vs 31,401) and correspondingly ~9x wider CI
+      (width 0.521 bps vs 0.058 bps), none of the individual mean-return
+      deltas against h120/h180/h300 (-0.03 to -0.17 bps) are statistically
+      distinguishable from zero at this sample size -- this run replicates
+      EXP-009's qualitative shape without providing independent statistical
+      confirmation of it.
+  headline_verdict: >
+    H003 does NOT hold in its literal strict form at threshold_sigma=4.0
+    either: the convergence-or-timeout exit's mean return (+0.2803 bps,
+    n=1,738, mean holding 39.20s) beats the three shortest fixed horizons
+    (h10/h30/h60) but is below the three longest (h120/h180/h300) -- 3 of 6,
+    same split as EXP-009 at sigma=2.0. On return-per-holding-time it beats
+    4 of 6 (all but h10 and h30, both short-window rate artifacts at this
+    threshold) -- weaker than EXP-009's 5-of-6. Every mean-return delta
+    against the three horizons it loses to sits well within the ~9x-wider
+    95% CI this small sample produces (CI width 0.521 bps vs. EXP-009's
+    0.058 bps), so the "loses to the three longest horizons" finding should
+    be read as consistent with, not independently confirming, EXP-009's own
+    result at this sample size.
+lesson: >
+  The main new finding is that H003's qualitative shape survives the
+  threshold change to sigma=4.0 even though the sample shrank ~18x (31,401
+  -> 1,738): same 3-of-6 mean-return split by horizon rank (loses only to
+  the three longest), still overwhelmingly fast convergence (>99.8% before
+  the cap in both runs), still a win probability well above any fixed
+  horizon's own. This is reassuring as a robustness check on EXP-009's
+  finding -- it is not an artifact specific to the sigma=2.0 sample size or
+  event mix. At the same time, two things temper how much weight to put on
+  this replication: (1) the CI is roughly 9x wider here, so the specific
+  magnitudes of the "losing" deltas against h120/h180/h300 are statistical
+  noise at this n, even though the sign pattern matches; and (2) one genuine
+  qualitative difference did emerge -- capital efficiency versus fixed
+  horizons is weaker at sigma=4.0 (beats 4/6 vs EXP-009's 5/6), because the
+  h10 and h30 fixed-horizon rates are themselves elevated at this rarer,
+  higher-conviction threshold (consistent with EXP-007's finding that
+  sigma=4.0's entry-anchored effect is larger at every horizon, including
+  the short ones) -- so a fixed short exit becomes relatively more
+  attractive, not less, once entries are this selective. Process note: the
+  timeout-only subgroup was even smaller than the fragility threshold
+  anticipated (n=3, not merely "smaller than EXP-009's n=27") -- the
+  notebook's summarize_returns/reporting code was written to handle n=0
+  gracefully as well, since a threshold this high could plausibly have
+  produced zero timeouts; it did not, but the defensive handling was
+  correct to include regardless.
+artifact: notebooks/13_convergence_exit_sigma4.ipynb

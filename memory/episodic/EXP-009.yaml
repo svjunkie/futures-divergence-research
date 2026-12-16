@@ -1,0 +1,146 @@
+id: EXP-009
+task: >
+  H003's convergence-or-timeout exit rule applied to H001/EXP-002's exact
+  entry event set, testing whether exiting at first convergence
+  (`divergence >= -exit_threshold_sigma`, a priori `exit_threshold_sigma=
+  0.0`) or a `max_horizon_seconds=300` timeout -- whichever comes first --
+  produces a higher mean per-trade return than closing at any single one of
+  H001's fixed horizons {10, 30, 60, 120, 180, 300}s. Reuses H001/EXP-002's
+  entry-side pipeline unchanged (config loading, session-id calibration,
+  session-scoped divergence, RSI, event detection --
+  `notebooks/04_rsi_event_study_sessions.ipynb` Sections 2-5, replicated
+  verbatim) and the already-implemented/tested
+  `signals.gc_mean_reversion.convergence_trigger` and
+  `backtest.exits.first_passage_exit` for the exit-rule machinery -- no
+  library code added or modified. Config:
+  `configs/experiments/gc_ym_exit_v001.yaml`
+  (`experiment_id: gc_ym_exit_v001`), identical sample/universe/features/
+  event/session values to `gc_ym_rsi_v002.yaml`, plus a new `exit` block,
+  both new values fixed a priori. New methodological step (Section 5 of
+  the notebook): a single session-safe event filter at h=300s (the longest
+  window either comparison touches) applied once, making every shorter
+  fixed horizon and `first_passage_exit`'s own `(t, t+300]` scan window
+  automatically session-safe with no further per-horizon shrinkage.
+  Notebook: `notebooks/11_convergence_exit.ipynb` (executed fully,
+  top-to-bottom, no errors).
+outcome:
+  combined_events_raw_independent: 31518
+  combined_events_assertion_note: >
+    The task briefing's target assertion value (31,467) was found, on
+    investigation, to be EXP-002's h=120s-specific post-outcome-filter
+    count from docs/hypotheses.md's prose, not the raw independent
+    combined-event count at the pipeline stage (right after
+    `detect_events`, before any outcome-return filtering) where the
+    assertion was placed. Verified against `notebooks/
+    04_rsi_event_study_sessions.ipynb`'s own saved execution output, which
+    reports "independent combined events (cooldown=300s): 31,518" at that
+    exact pipeline stage -- matching this notebook's own computed value
+    exactly, byte-for-byte. The notebook's assertion (Section 4) was
+    corrected to check against 31,518, with the discrepancy documented
+    inline in the notebook's own markdown, not silently changed.
+  session_safe_filter:
+    n_before: 31518
+    n_after: 31401
+    n_dropped: 117
+    pct_dropped: 0.371
+  exit_reason_distribution:
+    converged: {count: 31374, pct: 99.914015}
+    timeout: {count: 27, pct: 0.085985}
+    undefined: {count: 0, pct: 0.0}
+  convergence_exit_result:
+    overall:
+      n: 31401
+      mean_return_bps: 0.1728
+      median_return_bps: 0.3917
+      win_probability: 0.5708
+      ci_95_bps: [0.1438, 0.2018]
+      mean_holding_seconds: 39.424923
+      median_holding_seconds: 32.0
+    converged_only:
+      n: 31374
+      mean_return_bps: 0.1733
+      median_return_bps: 0.3918
+      win_probability: 0.5710
+      ci_95_bps: [0.1443, 0.2023]
+      mean_holding_seconds: 39.183623
+      median_holding_seconds: 32.0
+    timeout_only:
+      n: 27
+      mean_return_bps: -0.4404
+      median_return_bps: -0.5986
+      win_probability: 0.4074
+      ci_95_bps: [-1.6045, 0.7237]
+      mean_holding_seconds: 319.814815
+      median_holding_seconds: 309.0
+  fixed_horizon_baseline_same_event_set:
+    n_all_horizons: 31401  # asserted identical to safe_events across all 6 horizons, no further shrinkage
+    h10:  {mean_return_bps: 0.1044, win_probability: 0.475017, return_per_60s_bps: 0.626658}
+    h30:  {mean_return_bps: 0.1209, win_probability: 0.496449, return_per_60s_bps: 0.241897}
+    h60:  {mean_return_bps: 0.1378, win_probability: 0.508041, return_per_60s_bps: 0.137766}
+    h120: {mean_return_bps: 0.1790, win_probability: 0.510239, return_per_60s_bps: 0.089510}
+    h180: {mean_return_bps: 0.2240, win_probability: 0.513614, return_per_60s_bps: 0.074659}
+    h300: {mean_return_bps: 0.1983, win_probability: 0.513487, return_per_60s_bps: 0.039653}
+  convergence_exit_return_per_60s_bps: 0.262989
+  mean_return_head_to_head:
+    beats_h10: true   # delta +0.0684 bps
+    beats_h30: true   # delta +0.0519 bps
+    beats_h60: true   # delta +0.0350 bps
+    beats_h120: false # delta -0.0062 bps
+    beats_h180: false # delta -0.0512 bps
+    beats_h300: false # delta -0.0255 bps
+    horizons_beaten_count: "3 of 6"
+  return_per_60s_head_to_head:
+    beats_h10: false  # fixed_h10 0.6267 > convergence 0.2630 (short-window rate artifact)
+    beats_h30: true
+    beats_h60: true
+    beats_h120: true
+    beats_h180: true
+    beats_h300: true
+    horizons_beaten_count: "5 of 6"
+  headline_verdict: >
+    H003 does NOT hold in its literal strict form (beat every one of the
+    six fixed horizons on mean return): convergence exit beats the three
+    shortest horizons (h10/h30/h60) but is slightly below the three longest
+    (h120/h180/h300), by small margins (-0.0062 to -0.0512 bps) relative to
+    H001's already-established economically-negligible effect sizes. On
+    return-per-holding-time instead of raw mean return, the convergence
+    exit does better -- beating 5 of 6 fixed horizons (all except h10, an
+    extreme short-window rate artifact) -- so it is the more
+    capital-efficient choice against most fixed alternatives even though it
+    loses the raw-mean-return race against the three longest ones.
+lesson: >
+  Two things stand out beyond the headline mixed verdict. First, the
+  exit_reason distribution is itself highly informative and nearly
+  answered the question on its own: 99.91% of events converge well before
+  the 300s cap (median holding 32s, mean 39.4s -- far under even the
+  shortest fixed horizon most were compared against), so this exit rule is
+  mechanically almost nothing like a fixed h300 exit despite sharing the
+  same max_horizon_seconds -- it is much closer in spirit to a fast, mostly
+  self-terminating rule. Second, and more subtly, the convergence exit's
+  own median return (+0.3917 bps) beats every fixed horizon's *mean*
+  return, and its win probability (57.08%) is far above any fixed
+  horizon's (47.5%-51.4%) -- so on a typical-trade basis this rule clearly
+  looks better than any fixed exit. Yet the aggregate mean return trails
+  the three longest fixed horizons slightly, because exiting at first
+  convergence caps some of the further favorable drift a longer fixed hold
+  incidentally captures after divergence has already crossed zero, and
+  because the tiny (27-event, 0.09%) timeout-only subset is itself net
+  negative (mean -0.44 bps) and pulls the aggregate down further. Neither
+  the mean-return comparison nor the win-probability gap should be read in
+  isolation: the win-probability gap is mechanically expected for any rule
+  that only exits after price has already moved favorably (not, by itself,
+  independent evidence of a better rule), while the mean-return shortfall
+  against h120-h300 is well within the noise of the same first-pass
+  normal-approximation CI used throughout this project (CLAUDE.md Section
+  2.8) and should not be read as a confident "fixed horizons win" verdict
+  either. Net: H003 produces a genuine, mixed, mechanically-informative
+  result -- not a clean win or a clean loss -- and is recorded as such
+  rather than rounded toward either extreme. A separate process note: the
+  task briefing's target value for the Section 4 sanity-check assertion
+  (31,467) turned out to be a different EXP-002 quantity (the h=120s
+  post-outcome-filter count) than what belonged at that pipeline stage
+  (the raw independent count, 31,518) -- caught by cross-checking against
+  notebook 04's own saved execution output rather than assumed, and
+  corrected with the discrepancy documented inline rather than silently
+  patched.
+artifact: notebooks/11_convergence_exit.ipynb

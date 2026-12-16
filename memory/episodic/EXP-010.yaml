@@ -1,0 +1,129 @@
+id: EXP-010
+task: >
+  H004's post-convergence drift test: does GC continue to drift favorably
+  after an H001 event's divergence has already converged back through zero
+  (H003/EXP-009's first_passage_exit), or was EXP-009's apparent
+  h180-peaking fixed-horizon drift an artifact of every fixed horizon
+  sharing the same original, slow-to-resolve entry anchor? Reuses
+  H001/EXP-002/EXP-009's entry pipeline and parameters unchanged
+  (divergence_threshold_sigma=2.0, rsi_period=14/threshold=50, entry
+  cooldown_seconds=300, exit_threshold_sigma=0.0, max_horizon_seconds=300,
+  session-scoped windows per ADR-0007) and EXP-009's already-implemented/
+  tested convergence_trigger / first_passage_exit machinery -- no library
+  code added or modified. Config:
+  configs/experiments/gc_ym_convergence_drift_v001.yaml
+  (experiment_id: gc_ym_convergence_drift_v001), identical in every value
+  to gc_ym_exit_v001.yaml (EXP-009's config); H004 introduces no new
+  tunable parameter. New methodological step (Section 2 of the notebook):
+  re-deduplicate the candidate convergence timestamps with the same 300s
+  a priori cooldown used on the entry side, via a boolean trigger series on
+  GC's own bar grid plus backtest.events.detect_events, before using them
+  as the outcome-anchoring event set. Notebook:
+  notebooks/12_convergence_drift.ipynb (executed fully, top-to-bottom, no
+  errors).
+outcome:
+  entry_pipeline_reproduction:
+    combined_events_raw_independent: 31518
+    safe_events_session_safe_h300: 31401
+    converged_only_exit_reason: 31374
+    all_three_assertions: "passed exactly, matching EXP-009 byte-for-byte"
+  step2_reconvergence_dedup:
+    n_before: 31374
+    n_after: 30297
+    n_dropped: 1077
+    pct_dropped: 3.433
+    note: >
+      Not a rounding-error-sized effect -- 3.4% of candidate convergence
+      timestamps were within 300s of another, already-counted convergence
+      event and were dropped under the same a priori cooldown used on the
+      entry side, exactly the overlapping-event-inflation risk H004's
+      Motivation called out.
+  convergence_anchored_vs_control_by_horizon:
+    h10:  {conv_n: 30297, conv_mean_bps: -0.0329, conv_win: 0.4051, control_n: 30292, control_mean_bps: -0.0042, control_win: 0.4250, delta_mean_bps: -0.0287, delta_win: -0.0199}
+    h30:  {conv_n: 30297, conv_mean_bps: -0.0062, conv_win: 0.4510, control_n: 30287, control_mean_bps: -0.0042, control_win: 0.4592, delta_mean_bps: -0.0020, delta_win: -0.0082}
+    h60:  {conv_n: 30297, conv_mean_bps: 0.0089,  conv_win: 0.4660, control_n: 30285, control_mean_bps: -0.0097, control_win: 0.4701, delta_mean_bps: 0.0186,  delta_win: -0.0040}
+    h120: {conv_n: 30297, conv_mean_bps: 0.0375,  conv_win: 0.4842, control_n: 30279, control_mean_bps: 0.0034,  control_win: 0.4834, delta_mean_bps: 0.0341,  delta_win: 0.0008}
+    h180: {conv_n: 30297, conv_mean_bps: 0.0298,  conv_win: 0.4876, control_n: 30270, control_mean_bps: 0.0273,  control_win: 0.4867, delta_mean_bps: 0.0025,  delta_win: 0.0010}
+    h300: {conv_n: 30286, conv_mean_bps: 0.0433,  conv_win: 0.4951, control_n: 30243, control_mean_bps: 0.0539,  control_win: 0.4927, delta_mean_bps: -0.0105, delta_win: 0.0024}
+    horizons_beating_control_on_mean_return: "3 of 6 (h60, h120, h180)"
+    horizons_beating_control_on_win_probability: "3 of 6 (h120, h180, h300)"
+    note: >
+      The two "winning" horizon sets don't even agree with each other. All
+      deltas are tiny (largest +0.0341 bps at h120); the convergence-
+      anchored series' own first-pass 95% CI half-width at h120 is roughly
+      +/-0.05 bps, comparable to or larger than the delta itself. At h10 the
+      convergence-anchored mean is negative and clearly below its control
+      (delta -0.0287 bps) -- the opposite of H004's prediction.
+  secondary_comparison_vs_exp009_original_entry_anchored:
+    caveat: >
+      Qualitative shape comparison only, not a paired statistical test --
+      EXP-009's safe_events (n=31,401, anchored at the original entry
+      timestamp) and this notebook's deduplicated_convergence_events
+      (n=30,297, anchored at each event's own convergence timestamp) are
+      neither the same events nor the same n.
+    exp009_original_entry_anchored_mean_bps:
+      h10: 0.1044
+      h30: 0.1209
+      h60: 0.1378
+      h120: 0.1790
+      h180: 0.2240
+      h300: 0.1983
+    exp010_convergence_anchored_mean_bps:
+      h10: -0.0329
+      h30: -0.0062
+      h60: 0.0089
+      h120: 0.0375
+      h180: 0.0298
+      h300: 0.0433
+    read: >
+      No growing-then-rolling-off hump analogous to EXP-009's h180 peak;
+      the convergence-anchored curve is negative at short horizons and
+      only marginally, inconsistently positive at longer ones, roughly
+      3-13x smaller in magnitude than EXP-009's figures wherever both are
+      positive -- close to flat noise around zero, and mostly
+      indistinguishable from its own matched control.
+  headline_verdict: >
+    H004 is NOT supported. Re-anchoring the outcome at each event's own
+    convergence timestamp collapses EXP-009's apparent post-convergence
+    drift (+0.10 to +0.22 bps) down to a tiny, direction-inconsistent
+    -0.03 to +0.04 bps that beats its own hour-of-day-matched control at
+    only 3 of 6 horizons (a different 3 than the win-probability
+    comparison) and reverses sign at h10. This favors explanation (2)
+    (same-anchor artifact) over explanation (1) (real post-convergence
+    continuation) as the better account of EXP-009's finding: once the
+    shared, slow-to-resolve original entry anchor is removed from the
+    outcome measurement, most of the apparent "150 seconds of favorable
+    drift past convergence" evaporates rather than reappearing at a
+    genuinely convergence-anchored vantage point. Does not fully rule out
+    a small residual real-continuation component (h120's control-beating
+    delta, +0.0341 bps, is the largest and directionally consistent with
+    H004), but any such residual is an order of magnitude smaller than
+    EXP-009's fixed-horizon figures and not statistically separated from
+    the matched control at this sample size.
+lesson: >
+  This is a clean example of the exact failure mode H004 was designed to
+  detect: a fixed-horizon outcome measurement that shares its anchor with
+  a highly variable underlying process (here, time-to-convergence, median
+  32s but with real dispersion) can manufacture the appearance of a
+  persistent directional effect purely from slow-resolving cases still
+  being "in motion" at longer fixed horizons -- with no separate economic
+  mechanism required. Two things stand out beyond the headline verdict.
+  First, the Section 2 re-dedup step was not a formality: 3.4% of candidate
+  convergence timestamps were dropped as insufficiently independent under
+  the same 300s cooldown used on the entry side, confirming H004's
+  Motivation's specific concern that a slow ~299s convergence followed
+  shortly by a fast convergence on the next entry could otherwise inflate
+  the sample with correlated, non-independent events. Second, the
+  convergence-anchored effect's failure to separate from its own matched
+  control (3/6 horizons, inconsistent horizon sets between mean-return and
+  win-probability comparisons, a sign reversal at h10) is itself as
+  informative as the magnitude comparison against EXP-009 -- a result that
+  only "worked" by comparison to EXP-009's numbers but not against its own
+  control would have been a much weaker basis for concluding same-anchor
+  artifact over real continuation. Together they triangulate on the same
+  conclusion. Process note: the task briefing's assertion targets
+  (31,518 / 31,401 / 31,374) were all independently reproduced exactly by
+  this notebook's own pipeline, with no discrepancy to investigate this
+  time (unlike EXP-009's own corrected assertion) -- confirms EXP-009's
+  entry-side pipeline is now stably reproducible, not a one-off.
+artifact: notebooks/12_convergence_drift.ipynb

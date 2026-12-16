@@ -1,0 +1,135 @@
+id: EXP-007
+task: >
+  Single, documented, a priori threshold variant of H001's event study:
+  re-run EXP-002's combined (divergence+RSI) event study and EXP-004's
+  time-of-day bucket split at features.divergence.threshold_sigma=4.0
+  instead of 2.0, motivated by a planned alerting workflow that wants
+  rarer, higher-conviction events. Per ADR-0005, not a threshold search --
+  every other parameter (rsi_period=14/threshold=50, cooldown_seconds=300,
+  min_gap_seconds=900 session-scoping per ADR-0007, the same 6 horizons,
+  the same three UTC-hour time-of-day buckets, development-period-only
+  scope 2024-06-01 - 2025-08-31 per ADR-0006) is copied unchanged from
+  gc_ym_rsi_v002.yaml / gc_ym_rsi_time_of_day_v001.yaml
+  (configs/experiments/gc_ym_rsi_v003.yaml,
+  configs/experiments/gc_ym_rsi_time_of_day_v002.yaml,
+  notebooks/09_gc_ym_sigma4_time_of_day.ipynb). The sigma=2.0 (EXP-002)
+  combined-group result is recomputed in the same notebook run (identical
+  code path, only divergence_threshold_sigma differs) for a precise
+  same-session comparison, sanity-checked against EXP-002's recorded
+  h=120s value.
+outcome:
+  n_events_raw_independent_combined:
+    sigma4: 1740
+    sigma2_EXP002_reproduction: 31518
+  n_events_by_bucket_sigma4:
+    us: 639
+    london: 487
+    asian_overnight: 614
+  h120_mean_return_bps:
+    sigma4_combined: 0.449
+    sigma2_combined: 0.179
+    sigma4_all_timestamps: 0.003
+    sigma4_random_control: -0.170
+    sigma4_rsi_only: 0.080
+    sigma4_divergence_only: 0.365
+  h120_win_probability:
+    sigma4_combined: 0.5443
+    sigma2_combined: 0.5104
+    sigma4_all_timestamps: 0.4859
+    sigma4_random_control: 0.4733
+  mean_return_bps_by_horizon_combined:
+    sigma4:
+      h10: 0.273
+      h30: 0.248
+      h60: 0.254
+      h120: 0.449
+      h180: 0.313
+      h300: 0.329
+    sigma2:
+      h10: 0.105
+      h30: 0.121
+      h60: 0.138
+      h120: 0.179
+      h180: 0.225
+      h300: 0.198
+  h120_bucket_split_sigma4:
+    us:
+      n: 639
+      mean_return_bps: 0.093
+      win_probability: 0.5227
+      vs_overall_sigma4_combined_bps: -0.356
+      vs_local_baseline_bps: 0.106
+    london:
+      n: 487
+      mean_return_bps: 0.813
+      win_probability: 0.5503
+      vs_overall_sigma4_combined_bps: 0.364
+      vs_local_baseline_bps: 0.840
+    asian_overnight:
+      n: 614
+      mean_return_bps: 0.530
+      win_probability: 0.5619
+      vs_overall_sigma4_combined_bps: 0.081
+      vs_local_baseline_bps: 0.480
+  us_bucket_negative_horizons_bps:
+    h30: -0.179
+    h60: -0.124
+    h180: -0.011
+  us_bucket_below_local_baseline_horizons_bps:
+    h30: -0.196
+    h60: -0.118
+  london_asian_overnight_all_18_cells_check: >
+    London and Asian/overnight buckets remained positive and above their
+    own local baseline at all 6 horizons each; only the US bucket broke
+    that pattern (3/6 horizons negative, 2/6 below local baseline).
+  n_fragility:
+    minimum_n_base_groups: 1736
+    minimum_n_per_bucket_horizon_cell: 487
+    any_cell_below_threshold_30: false
+    watch_band_30_to_100: none
+  preflight_verification: >
+    Preflight figures (1,740 combined events; 639/487/614 by bucket) were
+    reproduced exactly from the real curated data, not merely copied.
+lesson: >
+  Moving to threshold_sigma=4.0 gives the rarer, higher-conviction event
+  stream the user wants for alerting (1,740 events over ~457 days, ~3.8/day
+  vs ~69/day at sigma=2.0 -- only an 18x reduction, far short of a
+  stationary-Gaussian-tail intuition, consistent with EXP-001's existing
+  fat-tail-from-adaptive-standardization finding) and the pooled
+  (un-bucketed) combined-condition effect is both larger in magnitude
+  (roughly 1.4-2.6x sigma=2.0's mean return at matched horizons) and higher
+  in win probability at every one of the 6 horizons. RSI also appears to
+  add a somewhat larger increment beyond divergence alone at sigma=4.0
+  ((d)-(c) = +0.089 bps at h=120s vs +0.005 bps at sigma=2.0), though this
+  rests on only 1,740 events with no bootstrap CI on the delta, so it is
+  suggestive rather than confirmed. However, the time-of-day split that
+  EXP-004 showed was uniformly robust at sigma=2.0 (all 18 bucket x horizon
+  cells positive and beating local baseline) does NOT hold uniformly at
+  sigma=4.0: the US bucket (n=639) goes negative at 3 of 6 horizons and
+  falls below its own local all-timestamps baseline at 2 of 6, something
+  that never happened anywhere in EXP-004. London (n=487) and
+  Asian/overnight (n=614) remain clean -- positive and baseline-beating at
+  every horizon, and stronger in magnitude than the pooled sigma=4.0 result
+  at most horizons. No cell anywhere approaches the ~20-30 event fragility
+  threshold (minimum n=487 per bucket-horizon cell, 1,736 for base groups),
+  but the US bucket's sign instability is a direct, visible symptom of
+  splitting an already-shrunk ~1,740-event stream three ways: clearing the
+  hard fragility floor by 15-20x does not guarantee stable sign across
+  horizons for a small mean effect. The single-seed random-time control
+  also went negative at several horizons (h=120s: -0.170 bps) at sigma=4.0,
+  something sigma=2.0's control never did -- a further sign of increased
+  small-sample noise at this threshold, not by itself evidence against the
+  combined-group finding (which still clearly beats it). Net: sigma=4.0 is
+  a real, honestly-reported result -- a superficially more attractive
+  pooled number that does not survive the already-established time-of-day
+  falsification cut as cleanly as sigma=2.0 did. An alerting workflow
+  firing across all sessions would inherit the US-session instability; one
+  restricted to London/Asian-overnight hours would be relying on the two
+  buckets that stayed clean. Neither is a final conclusion -- further
+  falsification at sigma=4.0 (multi-seed random control, per-bucket
+  RSI/divergence decomposition, regime conditioning) is a natural follow-up
+  if this threshold is adopted operationally. Economically, both
+  thresholds remain far below a plausible GC round-trip transaction cost
+  at every horizon/bucket examined, so no execution simulation is
+  warranted by this result alone.
+artifact: notebooks/09_gc_ym_sigma4_time_of_day.ipynb

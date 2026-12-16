@@ -1,0 +1,101 @@
+# EXP-005: regime falsification tests for H001 (docs/hypotheses.md
+# falsification backlog, "Regime tests" item). Same sample/universe/
+# features/event/outcomes/session sections as gc_ym_rsi_v002.yaml, UNCHANGED
+# -- this experiment does not re-tune H001's own parameters (ADR-0005); it
+# only adds a `regime` section describing three new, independently chosen a
+# priori cutoffs used to bucket EXP-002's already-detected combined-condition
+# events (not to redetect them). Do not mutate gc_ym_rsi_v002.yaml;
+# EXP-002 remains the preserved current-methodology record this experiment
+# builds on.
+
+experiment_id: gc_ym_rsi_regime_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Unchanged from gc_ym_rsi_v002.yaml -- see that config for the full
+  # gap-distribution calibration record.
+  min_gap_seconds: 900
+
+regime:
+  # Three univariate regime-split axes (docs/hypotheses.md H001
+  # falsification backlog). Each cutoff below is chosen a priori -- from a
+  # data characterization or a standard external convention -- before this
+  # experiment's regime-split event-study results were inspected (ADR-0005:
+  # not threshold tuning). See notebooks/07_regime_falsification.ipynb
+  # Sections 3-5 for the full reasoning behind each choice.
+
+  realized_volatility:
+    # GC's own trailing realized volatility (features.volatility.
+    # realized_volatility), computed on log returns of GC close.
+    # realized_volatility's `window` parameter is a bar count, not seconds
+    # (see that module's docstring) -- 300 bars is reused verbatim from
+    # this same config's own `features.divergence.standardize_window: 300`,
+    # which is already this project's established "short-horizon GC
+    # volatility" scale for the identical GC.v.0 series, not a new value
+    # invented for this experiment. Under the curated ohlcv-1s data's
+    # typical bar density (~54% of consecutive rows exactly 1s apart, per
+    # notebooks/01_data_exploration.ipynb), 300 bars approximates a
+    # trailing ~300-second window -- an approximation, not an exact
+    # time-based window (same caveat features/momentum.py documents for
+    # RSI's own bar-based period).
+    window_bars: 300
+    # Tercile cut points computed from the full development-period
+    # distribution of this realized-vol series (data-driven, not
+    # outcome-driven) -- recorded in the notebook's output, not hardcoded
+    # here, since they depend on the acquired data itself.
+
+  volume_intensity:
+    # features.activity.rolling_volume(GC volume, GC timestamps,
+    # window_seconds=60) -- a simple rolling-sum trade-intensity proxy
+    # (CLAUDE.md Section 1.2's "Activity" signal family). 60 seconds is
+    # chosen a priori as a short window that still smooths over the
+    # second-to-second sparsity the curated data exhibits (per notebook 01),
+    # without being so long that it blurs together genuinely different
+    # liquidity conditions within the same trading session.
+    window_seconds: 60
+    # Tercile cut points computed from the full development-period
+    # distribution of this rolling-volume series (data-driven, not
+    # outcome-driven), same approach as realized_volatility above.
+
+  vix:
+    # data/reference/vix_daily.csv, already acquired for
+    # notebooks/00b_volatility_regime_scan.ipynb's window-selection work.
+    # Each event's UTC calendar date is asof-joined (backward, small
+    # tolerance for a missing exact date) to that day's VIX close.
+    # Bands are the same fixed, widely-used absolute levels
+    # notebooks/00b_volatility_regime_scan.ipynb already used for this
+    # project's original acquisition-window decision -- an external,
+    # standard convention, not fit to this experiment's own outcome.
+    calm_below: 15
+    elevated_below: 25 # [calm_below, elevated_below) = "elevated"; >= elevated_below = "stressed"
+    join_tolerance_days: 5

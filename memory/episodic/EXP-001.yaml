@@ -1,0 +1,40 @@
+id: EXP-001
+task: >
+  Run the first event study testing H001 (GC/YM divergence + RSI mean
+  reversion), per CLAUDE.md Section 16 Step 9 / ADR-0005. A priori config
+  (configs/experiments/gc_ym_rsi_v001.yaml), development period only
+  (2024-06-01 - 2025-08-31, ADR-0006), run once, no threshold tuning.
+outcome:
+  h120_mean_return_bps:
+    combined: 0.173
+    divergence_only: 0.166
+    rsi_only: 0.080
+    all_timestamps: 0.001
+    random_control: -0.007
+  h120_win_probability:
+    combined: 0.510
+    all_timestamps: 0.486
+    random_control: 0.479
+  n_events:
+    divergence_only: 32983
+    rsi_only: 80607
+    combined: 31997
+  raw_trigger_overlap: >
+    94.3% of raw divergence-trigger bars already had RSI(14) < 50
+    (289642 / 307171 bars) -- the two conditions are strongly correlated,
+    not independent.
+lesson: >
+  H001's literal comparison (combined mean forward return > unconditional)
+  holds, consistently across all 6 horizons and against both an
+  unconditional baseline and an hour-of-day-matched random-time control.
+  But the effect is tiny -- well under a plausible GC round-trip
+  transaction cost at every horizon -- so it is not evidence of a tradable
+  edge by itself. RSI(14)<50 adds almost nothing incremental beyond the
+  divergence filter (divergence-only ~= combined; RSI-only is markedly
+  weaker alone), because the two raw trigger conditions overlap ~94% of the
+  time. Reported CIs are a first-pass normal approximation (not a
+  whole-day-block bootstrap), which is a real caveat given intraday
+  correlation, but sample sizes were large (tens of thousands of
+  independent events per group at every horizon), so this isn't a
+  small-sample artifact.
+artifact: docs/experiments.md#exp-001-first-h001-event-study--gcym-divergence--rsi

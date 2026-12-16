@@ -1,0 +1,210 @@
+id: EXP-014
+task: >
+  H007's M0.1 -- extends EXP-013's M0 baseline (divergence_z + rsi_z logistic
+  regression) with a single new term, neg_div_sq_z =
+  standardized(min(divergence, 0)^2), motivated by EXP-007's already-existing
+  finding (sigma=2.0 -> sigma=4.0 more than doubled the pooled effect) that
+  the negative-divergence/return relationship is convex, not linear -- not by
+  mining M0's own calibration table for a shape that fits. No new library
+  modules were required; the transform is a one-line polars expression.
+  Reuses `backtest.labels.exceeds_cost_label` and `validation.calibration.*`
+  (log_loss, brier_score, calibration_table, likelihood_ratio_test)
+  unchanged. Config: `configs/experiments/gc_m0_1_logit_v001.yaml`
+  (`experiment_id: gc_m0_1_logit_v001`) -- sample/label/split/standardization
+  identical to EXP-013's `gc_m0_logit_v001.yaml`, only the new `neg_div_sq`
+  feature block and `model` block (primary M0.1, secondary exploratory) are
+  new. Notebook: `notebooks/16_m0_1_convexity_term.ipynb` (executed fully,
+  top-to-bottom, no errors).
+outcome:
+  section1_m0_reproduction_sanity_check:
+    description: >
+      Sections 1-6 reproduce EXP-013's data load/session ids/features/label/
+      split/standardization exactly, with explicit assertions gating
+      progress; Section 6.1 re-fits M0 itself (not just the pipeline inputs)
+      and asserts pseudo-R^2/out-of-sample log loss/Brier against EXP-013's
+      recorded numbers. All assertions passed.
+    evaluation_sample_n: 9312564
+    evaluation_sample_label_prevalence: 0.440019
+    train_n: 7402980
+    train_prevalence: 0.438315
+    test_n: 1909584
+    test_prevalence: 0.446626
+    divergence_train_mean: 0.000009
+    divergence_train_std: 1.072901
+    rsi_train_mean: 50.131962
+    rsi_train_std: 11.757956
+    m0_refit_pseudo_r_squared: 0.0004316
+    m0_refit_oos_log_loss: 0.686970
+    m0_refit_oos_brier: 0.246919
+    null_refit_oos_log_loss: 0.687579
+    null_refit_oos_brier: 0.247220
+    match_vs_exp013: all values reproduce EXP-013's recorded numbers within floating-point tolerance
+  neg_div_sq_feature:
+    definition: "neg_div_sq_raw = min(divergence, 0) ** 2, from raw (not standardized) divergence"
+    train_frac_zero: 0.506398
+    test_frac_zero: 0.505112
+    note: >
+      Fraction-zero sits near 50% (divergence is roughly symmetric around 0),
+      as expected for a feature that is exactly zero for every non-negative
+      divergence value -- a basic sanity check that the clip/square logic is
+      correct, not inverted or degenerate.
+    train_mean_raw: 0.581455
+    train_std_raw: 6.480405
+    standardized_using: own train-set mean/std (not derived from divergence_z)
+  m0_1_fit:
+    n_obs: 7402980
+    pseudo_r_squared: 0.0004409
+    coefficients:
+      const: {value: -0.248130, std_err: 0.000741, p_value: 0.0, sign: negative}
+      divergence_z: {value: -0.000386, std_err: 0.001178, p_value: 0.743347, sign: negative, note: "no longer significant once neg_div_sq_z is added"}
+      rsi_z: {value: -0.044966, std_err: 0.000966, p_value: 0.0, sign: negative}
+      neg_div_sq_z: {value: 0.037141, std_err: 0.004009, p_value: 1.950916e-20, sign: positive}
+    neg_div_sq_z_sign_interpretation: >
+      The coefficient is positive (+0.037141), not negative. This notebook's
+      own task framing suggested a negative coefficient would be "the
+      direction H007 predicts" -- an independent numerical check (comparing
+      M0.1's model-implied P(label) to M0's linear-only prediction at
+      matched divergence_z, rsi_z=0) shows this framing had the sign
+      backwards: neg_div_sq_z is >= 0 by construction and grows as
+      divergence becomes more extreme-negative, so a POSITIVE coefficient is
+      what produces the convex, amplifying relationship H007's Motivation
+      actually describes. Concretely, M0.1's predicted probability is
+      essentially identical to M0's linear-only prediction near
+      divergence_z=0 (delta -0.0008) but increasingly exceeds it as
+      divergence_z becomes more negative (+0.0025 at -2, +0.0091 at -3,
+      +0.0190 at -4) -- an accelerating departure in exactly H007's
+      predicted direction. Also notable: divergence_z's own linear
+      coefficient collapses from M0's -0.0068 to -0.0004 (p=0.743,
+      no longer significant) once neg_div_sq_z is included -- nearly all of
+      divergence's linear-model predictive content is absorbed into the
+      convex term.
+  likelihood_ratio_test_m0_1_vs_m0:
+    llf_m0_1: -5072635.556861
+    llf_m0: -5072682.818839
+    lr_stat: 94.523957
+    df_diff: 1
+    p_value: 2.421440e-22
+    verdict: M0.1 beats M0 on a nested LR test by a wide statistical margin.
+  out_of_sample_evaluation:
+    three_way_table:
+      m0_1: {log_loss: 0.686942, brier: 0.246905}
+      m0: {log_loss: 0.686970, brier: 0.246919}
+      null: {log_loss: 0.687579, brier: 0.247220}
+    m0_1_vs_m0_improvement:
+      log_loss: 0.000028
+      brier: 0.000014
+      note: an order of magnitude smaller than M0's own +0.000609/+0.000301 improvement over the null
+    calibration_table_m0_1:
+      n_bins: 10
+      test_n: 1909584
+      bins:
+        - {bin: 0, n: 190959, mean_predicted_proba: 0.419528, realized_frequency: 0.422902, gap: -0.003374}
+        - {bin: 1, n: 190958, mean_predicted_proba: 0.426300, realized_frequency: 0.427879, gap: -0.001579}
+        - {bin: 2, n: 190958, mean_predicted_proba: 0.430095, realized_frequency: 0.431844, gap: -0.001749}
+        - {bin: 3, n: 190959, mean_predicted_proba: 0.433250, realized_frequency: 0.435596, gap: -0.002346}
+        - {bin: 4, n: 190958, mean_predicted_proba: 0.436190, realized_frequency: 0.438662, gap: -0.002472}
+        - {bin: 5, n: 190958, mean_predicted_proba: 0.439124, realized_frequency: 0.444637, gap: -0.005513}
+        - {bin: 6, n: 190959, mean_predicted_proba: 0.442219, realized_frequency: 0.450866, gap: -0.008647}
+        - {bin: 7, n: 190958, mean_predicted_proba: 0.445761, realized_frequency: 0.459525, gap: -0.013764}
+        - {bin: 8, n: 190958, mean_predicted_proba: 0.450357, realized_frequency: 0.464977, gap: -0.014620}
+        - {bin: 9, n: 190959, mean_predicted_proba: 0.460192, realized_frequency: 0.489367, gap: -0.029175}
+      mean_abs_gap: 0.008324
+      max_abs_gap: 0.029175
+      top_decile_gap_m0_1: -0.029175
+      top_decile_gap_m0_recorded: -0.030104
+      top_decile_gap_change: >
+        Shrank by 0.000929 absolute (~3.09% relative to M0's magnitude) --
+        a real but modest reduction, not a resolution of the underlying
+        growing-underconfidence pattern: bins 6-8 still widen from -0.0086
+        to -0.0146, a shape comparable to M0's own pattern with only the
+        single worst bin trimmed slightly.
+  economic_sanity_check:
+    probability_cutoff_value: 0.438315
+    n_flagged_m0_1: 911118
+    pct_of_test_set_flagged_m0_1: 47.71
+    n_flagged_m0_recorded: 944504
+    pct_of_test_set_flagged_m0_recorded: 49.46
+    test_mean_close_price: 3382.1295
+    flagged_mean_fwd_return_bps_m0_1: 0.1403
+    flagged_mean_fwd_return_bps_m0_recorded: 0.1357
+    unconditional_mean_fwd_return_bps: 0.0469
+    unconditional_mean_fwd_return_bps_confirmed_unchanged_from_exp013: true
+    flagged_mean_dollars_per_contract_m0_1: 4.74
+    flagged_mean_dollars_per_contract_m0_recorded: 4.59
+    unconditional_mean_dollars_per_contract: 1.58
+    note: >
+      Sanity check only, not a backtest. M0.1's flagged-set edge is
+      directionally larger than M0's ($4.74 vs $4.59/contract) but the
+      difference is a few cents per contract -- within sanity-check noise,
+      not economically meaningful on its own. Both figures remain far below
+      any plausible GC round-trip transaction cost.
+  secondary_exploratory_model:
+    label: EXPLORATORY ONLY, per H007 Test plan item 7 -- not confirmatory, not folded into the primary verdict
+    features: [divergence_z, rsi_z, neg_div_sq_z, rsi_z_squared, divergence_z_times_rsi_z]
+    pseudo_r_squared: 0.0004618
+    coefficients:
+      const: {value: -0.256072, std_err: 0.000942, p_value: 0.0}
+      divergence_z: {value: -0.005814, std_err: 0.001067, p_value: 5.144174e-08}
+      rsi_z: {value: -0.044317, std_err: 0.000966, p_value: 0.0}
+      neg_div_sq_z: {value: 0.003179, std_err: 0.002592, p_value: 0.219921, note: "loses significance once rsi_z_squared/interaction terms are added -- suggests overlap with the convex-divergence term"}
+      rsi_z_squared: {value: 0.002689, std_err: 0.000802, p_value: 0.000804}
+      divergence_z_times_rsi_z: {value: 0.008183, std_err: 0.000916, p_value: 4.227381e-19}
+    likelihood_ratio_test_vs_m0_1:
+      lr_stat: 211.548024
+      df_diff: 2
+      p_value: 1.155926e-46
+    out_of_sample:
+      log_loss: 0.686910
+      brier: 0.246890
+      top_decile_gap: -0.026195
+    note: >
+      Posts the best out-of-sample numbers of all four models tested, but is
+      explicitly non-confirmatory per H007's own falsification-discipline
+      note -- if pursued further, requires a new, separately-stated
+      hypothesis (H008) with its own a priori justification.
+  headline_verdict: >
+    H007 is supported in the narrow, literal sense the Statement asks: M0.1
+    beats M0 on a nested LR test (lr_stat=94.52, p=2.42e-22), and
+    out-of-sample log loss, Brier, and the top-decile calibration gap all
+    move in the predicted direction. But every improvement over M0 is small
+    relative to M0's own already-tiny improvement over the null (itself
+    already judged "economically negligible" in H006) -- the log-loss/Brier
+    gains are roughly an order of magnitude smaller than M0's own gains over
+    the null, and the top-decile calibration gap shrinks by only ~3%
+    relative, not a resolution of the underlying pattern. neg_div_sq_z's
+    coefficient is positive (+0.037141, p=1.95e-20) -- verified numerically
+    to be the convexity-amplifying direction H007's Motivation actually
+    describes (this notebook's own task framing had described the predicted
+    sign backwards; the independent check corrects that). The secondary
+    exploratory model (rsi_z^2 + divergence_z*rsi_z) posts better numbers
+    still but is explicitly flagged as non-confirmatory, not part of the
+    primary verdict.
+lesson: >
+  A single, pre-specified convex term motivated by an independent prior
+  finding (EXP-007's sigma=2.0-vs-4.0 result) does earn its statistical
+  place over M0 -- this is meaningfully different from, and more
+  disciplined than, mining M0's own calibration curve for a shape that
+  happens to fit (which would have been exactly the "data snooping" CLAUDE.md
+  Section 2.8 warns against). But the magnitude of improvement is small
+  enough that this remains firmly in "statistically real, economically
+  negligible" territory, consistent with every other result in this
+  hypothesis family so far. The most methodologically interesting finding
+  is process, not outcome: verifying the sign-direction claim in the task's
+  own framing against the actual fitted model (rather than accepting it at
+  face value) mattered here -- neg_div_sq_z's coefficient came back positive,
+  and a naive read of "negative was predicted, positive was found" would
+  have wrongly concluded the sign contradicts H007, when a direct
+  probability-implied comparison against M0's linear baseline shows the
+  positive sign is exactly the convex/amplifying relationship the Motivation
+  describes. Reporting a raw coefficient sign without checking what that
+  sign actually implies for the modeled quantity (here, because the new
+  feature is asymmetric and always non-negative by construction) is an easy
+  way to misreport a result's own directionality. Also notable:
+  divergence_z's linear coefficient becomes statistically indistinguishable
+  from zero (p=0.743) once neg_div_sq_z is added -- nearly all of
+  divergence's predictive content in this label/horizon is convex, not
+  linear, once given the chance to be. The exploratory secondary model's
+  neg_div_sq_z losing significance once rsi_z^2/interaction terms are added
+  is a flag for any future H008: these terms may be capturing overlapping,
+  not additive, information.
+artifact: notebooks/16_m0_1_convexity_term.ipynb

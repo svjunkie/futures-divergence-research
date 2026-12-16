@@ -1,0 +1,51 @@
+# EXP-001: first event study testing H001 (docs/hypotheses.md).
+#
+# Parameter provenance: every value below is taken directly from CLAUDE.md's
+# own Section 8 example config and Section 18/H001's stated hypothesis form
+# (divergence threshold_sigma=2.0, RSI period=14/threshold=50, cooldown=300s,
+# horizons={10,30,60,120,180,300}). None of these were tuned against the
+# outcome (ADR-0005 / CLAUDE.md Section 2.1: no parameter search before an
+# event study has been run and documented).
+
+experiment_id: gc_ym_rsi_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    # standardize_window is a bar count (features/volatility.py:
+    # realized_volatility operates on trailing bars, not trailing seconds),
+    # forwarded to divergence()'s causal (lagged) standardizing volatility.
+    # 300 bars is a round, moderate-length window: long enough to give a
+    # reasonably stable rolling-std estimate of typical GC/YM divergence
+    # without stretching so far back that it blends together very different
+    # liquidity regimes (recall the ohlcv-1s data is gappy -- 300 bars is
+    # NOT 300 seconds; on a busy stretch it may span a few minutes, on a
+    # gappy/illiquid stretch considerably longer). Chosen a priori as a
+    # sensible round number, not tuned against the outcome.
+    standardize_window: 300
+
+  rsi:
+    period: 14
+    threshold: 50
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300

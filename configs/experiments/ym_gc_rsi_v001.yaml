@@ -1,0 +1,57 @@
+# EXP-003: first event study testing H002 (docs/hypotheses.md) -- the
+# target/reference swap of H001/EXP-002. Identical structure and identical
+# parameter values to gc_ym_rsi_v002.yaml, with universe.target/reference
+# swapped (YM becomes the instrument being measured for displacement,
+# momentum, and forward return; GC becomes the reference market). Run
+# directly under session-scoped windows (ADR-0007) from the start -- no
+# separate wall-clock-window precursor experiment, since session-scoping is
+# already the required methodology going forward (H002's Test plan). Do not
+# mutate gc_ym_rsi_v001.yaml or gc_ym_rsi_v002.yaml; those remain preserved
+# prior records for H001.
+
+experiment_id: ym_gc_rsi_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: YM.v.0
+  reference:
+    - GC.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- same value as gc_ym_rsi_v001.yaml/gc_ym_rsi_v002.yaml, unchanged (H002's Test plan: same a priori parameters, no tuning)
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007); computed on YM's own price series here (H002), not GC's
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), forwarded to
+  # data.sessions.session_id() separately for YM and GC (each series gets
+  # its own session numbering -- see divergence.py's session-awareness
+  # docstring for why raw session ids are never compared across series).
+  #
+  # Same value as gc_ym_rsi_v002.yaml (900s / 15 minutes), calibrated from
+  # the GC+YM gap distribution in notebooks/04_rsi_event_study_sessions.ipynb
+  # Section 1 -- not re-derived here. That calibration was performed over
+  # the full acquired GC/YM history (both symbols), so it already covers
+  # YM's own gap structure and does not need to be recalibrated just because
+  # YM is now the target rather than the reference.
+  min_gap_seconds: 900

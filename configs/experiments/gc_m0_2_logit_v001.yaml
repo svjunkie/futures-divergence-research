@@ -1,0 +1,64 @@
+# EXP-015: H008's M0.2 -- extends M0.1 (H007) with rsi_z^2 and
+# divergence_z*rsi_z, the exact feature set EXP-014 already fit once as a
+# non-confirmatory "secondary exploratory model." Because that run already
+# revealed this model's numbers on the standard train/test split, this
+# experiment does NOT treat a re-run on that same split as confirmatory
+# evidence -- it adds a second, reversed fold (Fold B) as the actual test.
+# See H008 (docs/hypotheses.md) for the full rationale and the
+# pre-specified confirmation criterion.
+
+experiment_id: gc_m0_2_logit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300 # unchanged from gc_m0_logit_v001.yaml / gc_m0_1_logit_v001.yaml
+
+  rsi:
+    period: 14 # unchanged
+
+  neg_div_sq:
+    derived_from: divergence
+    transform: "min(x, 0) ** 2" # unchanged from gc_m0_1_logit_v001.yaml
+
+label:
+  horizon_seconds: 120 # unchanged
+  cost_bps: 0.5 # unchanged
+
+folds:
+  # Fold A: EXP-013/EXP-014's original split -- reproduced here ONLY as a
+  # pipeline sanity check (must match EXP-014's recorded secondary-model
+  # numbers exactly). Its result is NOT evidence for H008.
+  fold_a:
+    train_start: "2024-06-01"
+    train_end: "2025-06-01"
+    test_start: "2025-06-02"
+    test_end: "2025-08-31"
+  # Fold B: roles reversed. This is H008's actual test -- standardization
+  # and every model coefficient are refit entirely fresh on Fold B's own
+  # training data (no reuse of Fold A's/EXP-013's/EXP-014's stats).
+  fold_b:
+    train_start: "2025-06-02"
+    train_end: "2025-08-31"
+    test_start: "2024-06-01"
+    test_end: "2025-06-01"
+
+model:
+  m0_1: [divergence_z, rsi_z, neg_div_sq_z] # refit per-fold, as each fold's own nested null for the M0.2 LR test
+  m0_2: [divergence_z, rsi_z, neg_div_sq_z, rsi_z_squared, divergence_z_times_rsi_z]
+  standardize_features: true # each feature's own mean/std, computed on that fold's own training data only
+
+economic_check:
+  probability_cutoff: train_base_rate # per-fold: each fold's own training-set label prevalence
+
+session:
+  min_gap_seconds: 900 # unchanged

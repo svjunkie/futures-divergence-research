@@ -1,0 +1,59 @@
+id: EXP-002
+task: >
+  Re-run EXP-001's H001 event study (GC/YM divergence + RSI mean reversion)
+  under session-scoped return windows, per ADR-0007. Same 5 comparison
+  groups, 6 horizons, and statistics as EXP-001
+  (notebooks/03_rsi_event_study.ipynb); the only methodological change is
+  session-awareness in divergence() and the forward-return outcome
+  (configs/experiments/gc_ym_rsi_v002.yaml, min_gap_seconds=900). Same
+  development period only (2024-06-01 - 2025-08-31, ADR-0006), run once, no
+  threshold tuning.
+outcome:
+  h120_mean_return_bps:
+    combined: 0.179
+    divergence_only: 0.174
+    rsi_only: 0.080
+    all_timestamps: 0.003
+    random_control: 0.028
+  h120_win_probability:
+    combined: 0.5104
+    all_timestamps: 0.4859
+    random_control: 0.4885
+  n_events_raw_independent:
+    divergence_only: 32472
+    rsi_only: 80608
+    combined: 31518
+  n_events_by_horizon_combined:
+    h10: 31509
+    h30: 31499
+    h60: 31486
+    h120: 31467
+    h180: 31445
+    h300: 31401
+  raw_trigger_overlap: >
+    94.4% of raw divergence-trigger bars had RSI(14) < 50 (285979 / 303006
+    bars), vs. 94.3% in EXP-001 -- essentially unchanged.
+  divergence_null_count: >
+    103502 / 9425052 (1.10%) vs. 322 / 9425052 (0.003%) in EXP-001 -- the
+    direct effect of session-boundary nulling on the feature itself.
+  session_calibration:
+    min_gap_seconds: 900
+    gc_sessions: 357
+    ym_sessions: 325
+lesson: >
+  Session-scoping the return windows (ADR-0007) does not change what the
+  event study shows, only how it's computed. H001's literal comparison
+  holds at every horizon, magnitudes match EXP-001 closely (largest effect
+  again +0.22 bps at h=180s, matching to 2 decimal places), and RSI(14)<50
+  remains almost entirely redundant with divergence (raw overlap 94.4% vs
+  94.3%). Event counts shrink modestly and monotonically with horizon, as
+  ADR-0007 predicted -- mostly from divergence() itself gaining nulls near
+  session boundaries (322 -> 103502), with a smaller additional
+  horizon-growing exclusion from the outcome-side session check -- but no
+  group/horizon anywhere approaches the ~20-30 event fragility threshold.
+  This is evidence against EXP-001's result being an artifact of
+  session-boundary window leakage: removing that leakage barely moves the
+  numbers. EXP-002 is the current required methodology going forward
+  (ADR-0007); EXP-001 remains a valid, preserved record of the
+  pre-session-scoping methodology, not a retracted finding.
+artifact: docs/experiments.md#exp-002-h001-event-study-re-run-under-session-scoped-return-windows-adr-0007

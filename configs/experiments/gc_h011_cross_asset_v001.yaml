@@ -1,0 +1,57 @@
+# EXP-021 (docs/experiments.md): H011 Test plan Step 3 -- cross-asset
+# residual feature construction (epsilon_GC,t). This config covers Step 3
+# only (feature construction / sanity validation against a divergence()
+# baseline); Step 4's full M-series logistic evaluation (nested LR test,
+# log loss, Brier, calibration) gets its own config once Step 3's output
+# has been reviewed -- same "don't build ahead of need" discipline as
+# every prior M-series step.
+
+experiment_id: gc_h011_cross_asset_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+  # Also the entirety of ZN/6E's acquired range (Acquisition 002,
+  # docs/data.md) -- no separate dev-period carve-out needed for those two
+  # symbols the way GC/YM's own longer acquired range requires.
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+    - ZN.v.0
+    - 6E.v.0
+
+features:
+  cross_asset_residual:
+    # H011 Test plan Step 3's own stated horizon -- deliberately distinct
+    # from divergence()'s 30-second lookback_seconds (a different, shorter
+    # horizon feature, not a reuse of the same calculation).
+    return_lookback_seconds: 1
+    # Trailing sessions used to fit each session's OLS beta (never the
+    # current session's own data). ~20 GC trading sessions is a
+    # conventional "trailing month" window -- a round, pre-data-snooping
+    # choice, not fit to this dataset. See features/cross_asset.py's
+    # module docstring for the full per-session-refit rationale and the
+    # 20-observations-per-parameter minimum-sample floor this interacts
+    # with.
+    regression_window_sessions: 20
+    # Bar count, not seconds (features/volatility.py convention) -- same
+    # value as every existing divergence() config, chosen specifically so
+    # the two features are standardized comparably (H011 Test plan Step 3:
+    # "standardize the same way divergence() is standardized today for
+    # comparability").
+    standardize_window: 300
+
+  # divergence() computed alongside, same GC/YM pair and parameters as
+  # every prior hypothesis, purely as a same-notebook comparison baseline
+  # for Step 3's sanity checks -- not itself part of H011's own feature.
+  divergence_baseline:
+    lookback_seconds: 30
+    standardize_window: 300
+
+session:
+  # Unchanged from every prior GC/YM config -- independently re-confirmed
+  # for ZN/6E in EXP-020 (notebooks/22_cross_asset_data_exploration.ipynb
+  # Section 7) rather than assumed to carry over.
+  min_gap_seconds: 900

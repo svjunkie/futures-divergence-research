@@ -1,0 +1,56 @@
+# EXP-010: H004's post-convergence drift test. Every sample/universe/
+# features/event/exit/session value below is copied unchanged from
+# gc_ym_exit_v001.yaml (EXP-009's config) -- H004 re-anchors the outcome
+# variable at the convergence timestamp instead of the original entry
+# timestamp, but introduces no new tunable parameter of its own. The
+# convergence-timestamp re-dedup step (H004's Test plan, step 2) reuses
+# `event.cooldown_seconds` below (300s) -- the identical a priori value
+# used for the original entries, not a separately chosen value.
+
+experiment_id: gc_ym_convergence_drift_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 2.0
+    standardize_window: 300 # bar count, not seconds -- see gc_ym_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007)
+
+event:
+  cooldown_seconds: 300 # reused for both the entry-event dedup AND the
+                         # convergence-timestamp re-dedup (H004 Test plan
+                         # step 2) -- same a priori value, not re-derived.
+
+outcomes:
+  horizons_seconds:
+    # Reused unchanged from H001/EXP-002/EXP-009 for direct comparability
+    # across the hypothesis family -- not a newly chosen set.
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+exit:
+  # Identical to gc_ym_exit_v001.yaml (EXP-009) -- needed to identify which
+  # entry events reach exit_reason=="converged" and at what timestamp.
+  exit_threshold_sigma: 0.0
+  max_horizon_seconds: 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # gc_ym_rsi_v002.yaml/gc_ym_exit_v001.yaml -- reused, not re-derived.
+  min_gap_seconds: 900

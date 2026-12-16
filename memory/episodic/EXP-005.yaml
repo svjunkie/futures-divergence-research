@@ -1,0 +1,66 @@
+id: EXP-005
+task: >
+  Run the "Regime tests" item from H001's falsification backlog
+  (docs/hypotheses.md), per ADR-0005 -- not threshold tuning. Reproduce
+  EXP-002's exact combined divergence+RSI event set unchanged
+  (threshold_sigma=2.0, rsi_period=14/threshold=50, cooldown=300s,
+  min_gap_seconds=900, development period 2024-06-01 - 2025-08-31,
+  ADR-0006), then bucket it independently (not cross-tabulated) by three
+  regime axes: GC realized-volatility terciles (features.volatility.
+  realized_volatility, window=300 bars, reused from gc_ym_rsi_v002.yaml's
+  own standardize_window), a new volume/trade-intensity liquidity proxy
+  (features.activity.rolling_volume, new module, window_seconds=60), and
+  VIX regime (calm<15 / elevated 15-25 / stressed>=25, data/reference/
+  vix_daily.csv, standard convention already used in
+  00b_volatility_regime_scan.ipynb). Session (time-of-day) axis
+  deliberately skipped -- covered in parallel by a sibling agent (EXP-004).
+outcome:
+  baseline_all_regimes_h120_mean_return_bps: 0.18
+  reproduced_combined_event_count: 31518 # matches EXP-002 exactly
+  realized_volatility_terciles:
+    cut_points: {q1: 0.0000500, q2: 0.0000620}
+    n_events: {low: 12709, mid: 10612, high: 8197}
+    h120_mean_return_bps: {low: 0.17, mid: 0.18, high: 0.20}
+    h180_mean_return_bps: {low: 0.16, mid: 0.22, high: 0.32}
+    h300_mean_return_bps: {low: 0.15, mid: 0.23, high: 0.23}
+  volume_intensity_terciles:
+    cut_points: {q1: 80.0, q2: 189.0}
+    n_events: {low: 11231, mid: 11160, high: 9127}
+    h120_mean_return_bps: {low: 0.21, mid: 0.15, high: 0.18}
+    h180_mean_return_bps: {low: 0.24, mid: 0.17, high: 0.27}
+    h300_mean_return_bps: {low: 0.20, mid: 0.16, high: 0.24}
+  vix_regime:
+    n_events: {calm: 6849, elevated: 22289, stressed: 2380}
+    h120_mean_return_bps: {calm: 0.16, elevated: 0.18, stressed: 0.24}
+    h180_mean_return_bps: {calm: 0.15, elevated: 0.22, stressed: 0.45}
+    h300_mean_return_bps: {calm: 0.09, elevated: 0.21, stressed: 0.36}
+  fragility: >
+    None. Smallest of the 9 buckets (VIX stressed) has n=2,375-2,380 across
+    all 6 horizons -- roughly 80-100x the project's ~20-30 event fragility
+    threshold. Every other bucket has thousands to tens of thousands of
+    independent events at every horizon.
+lesson: >
+  H001's combined-condition effect holds broadly across all three regime
+  axes -- positive mean forward return in every one of the 9 buckets at
+  every one of the 6 horizons (54 cells), no reversal anywhere, and no
+  bucket close to fragile. This does not falsify H001's literal claim.
+  However, the direction of the (mild) variation that does exist is a
+  genuine falsification-relevant finding: two independent volatility
+  proxies -- GC's own realized volatility and market-wide VIX -- both show
+  the effect is modestly LARGER, not smaller, in the higher-volatility /
+  higher-stress tercile, most visibly at longer horizons (h=180s: GC
+  high-RV +0.32bps vs. low-RV +0.16bps; VIX-stressed +0.45bps vs.
+  VIX-calm +0.15bps). This is the opposite of what H001's own Motivation
+  ("liquidity remains normal") predicts as the mechanism, and two
+  independent estimators pointing the same direction makes this more than
+  noise from one measurement choice. The volume/trade-intensity liquidity
+  proxy shows no comparably clean pattern (a shallow, non-monotonic
+  U-shape). Net effect: H001's literal statistical claim survives this
+  falsification test everywhere, but the specific "calm, normal-liquidity,
+  exhausted-selling" causal story in its Motivation is not corroborated by
+  these regime splits -- a future revision of the mechanism should account
+  for the effect being at least as present under elevated-volatility
+  conditions as calm ones. Analogous in spirit to EXP-003/H002's finding
+  that H001 is asset-specific rather than generic: here, H001 is not
+  volatility-regime-specific in the direction its own story predicted.
+artifact: notebooks/07_regime_falsification.ipynb

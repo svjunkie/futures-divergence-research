@@ -1,0 +1,51 @@
+# EXP-013: H006's M0 baseline (CLAUDE.md Section 10) -- a logistic
+# regression using GC's own continuous divergence (D_t) and RSI(14) to
+# predict Y_t = 1{forward_return_120s > cost_bps}, evaluated over every GC
+# timestamp with non-null D_t/RSI/label -- not H001's sparse
+# divergence-triggered event set. Every value below is fixed a priori
+# (this conversation, 2026-08-21); see H006 (docs/hypotheses.md) for the
+# full rationale. If any of these look wrong in hindsight, the correct
+# move is a new hypothesis stating a new a priori value, not re-fitting
+# this one against its own test-set result.
+
+experiment_id: gc_m0_logit_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: GC.v.0
+  reference:
+    - YM.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    standardize_window: 300 # bar count -- same value as every prior GC divergence config. No threshold_sigma here: D_t is left continuous for M0, not thresholded into a boolean trigger.
+
+  rsi:
+    period: 14 # same as every prior experiment; left continuous, no threshold
+
+label:
+  horizon_seconds: 120 # reuses H001's own originally-stated primary horizon, not a newly chosen value
+  cost_bps: 0.5 # a priori, user-settled (2026-08-21); may be revisited under a new hypothesis later, not by re-fitting this one
+
+split:
+  # Chronological, entirely within the development period -- ADR-0006's
+  # real out-of-sample holdout (2025-09-01 onward) stays untouched.
+  # ~80/20 by calendar days (457 total dev-period days; 366 train / 91 test).
+  train_start: "2024-06-01"
+  train_end: "2025-06-01"   # inclusive
+  test_start: "2025-06-02"
+  test_end: "2025-08-31"    # inclusive
+
+model:
+  type: logistic_regression # statsmodels Logit/GLM-Binomial, already in this project's declared stack
+  standardize_features: true # z-score D_t/RSI using train-set mean/std only, applied to both splits (no leakage)
+
+economic_check:
+  probability_cutoff: train_base_rate # a priori rule (the training label prevalence) -- not tuned against the test set
+
+session:
+  min_gap_seconds: 900 # unchanged from every prior experiment

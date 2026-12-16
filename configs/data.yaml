@@ -1,0 +1,15 @@
+# Data storage configuration.
+#
+# Provider-specific values (bucket names, endpoints, keys) come from
+# environment variables (see .env.example) so this file stays provider-agnostic
+# and safe to commit. See docs/adr/0002-object-storage-outside-git.md.
+
+storage:
+  provider: r2 # cloudflare r2 (s3-compatible)
+  data_uri_env: TRADING_DATA_URI
+  cache_dir_env: TRADING_CACHE_DIR
+
+layout:
+  raw: raw/databento
+  curated: curated
+  reference: reference

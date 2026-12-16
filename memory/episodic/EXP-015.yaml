@@ -1,0 +1,198 @@
+id: EXP-015
+task: >
+  H008's M0.2 two-fold confirmatory test -- evaluates whether M0.2
+  (divergence_z + rsi_z + neg_div_sq_z + rsi_z_squared +
+  divergence_z_times_rsi_z), already fit once non-confirmatorily in EXP-014
+  as a "secondary exploratory model," beats its own fold-matched M0.1 under
+  BOTH directions of a two-fold chronological split within the development
+  period -- not merely on the single train/test split EXP-014 reported.
+  Fold A reproduces EXP-013/014's original split exactly, as a pipeline
+  sanity check only (not evidence for H008). Fold B reverses train/test
+  roles (train on 2025-06-02--2025-08-31, test on 2024-06-01--2025-06-01),
+  with every standardization statistic and model coefficient refit entirely
+  fresh on Fold B's own training data -- no reuse of Fold A's/EXP-013's/
+  EXP-014's statistics. No new library modules were required; reuses
+  `backtest.labels.exceeds_cost_label` and `validation.calibration.*`
+  unchanged. Config: `configs/experiments/gc_m0_2_logit_v001.yaml`
+  (`experiment_id: gc_m0_2_logit_v001`). Notebook:
+  `notebooks/17_m0_2_two_fold.ipynb` (executed fully, top-to-bottom, no
+  errors).
+outcome:
+  shared_setup:
+    evaluation_sample_n: 9312564
+    evaluation_sample_label_prevalence: 0.440019
+    match_vs_exp013_exp014: exact match, as expected (identical sample-construction pipeline)
+  fold_a_pipeline_sanity_check:
+    description: >
+      Reproduces EXP-013/014's original train/test split and
+      standardization exactly. NOT evidence for or against H008 (H008 Test
+      plan item 1) -- exists only to confirm the pipeline is correctly
+      reproduced.
+    train_n: 7402980
+    test_n: 1909584
+    train_prevalence: 0.438315
+    test_prevalence: 0.446626
+    standardization:
+      divergence_train_mean: 0.000009
+      divergence_train_std: 1.072901
+      rsi_train_mean: 50.131962
+      rsi_train_std: 11.757956
+      neg_div_sq_train_mean: 0.581455
+      neg_div_sq_train_std: 6.480405
+    m0_2_coefficients:
+      const: {value: -0.256072, p_value: 0.0}
+      divergence_z: {value: -0.005814, p_value: 5.144174e-08}
+      rsi_z: {value: -0.044317, p_value: 0.0}
+      neg_div_sq_z: {value: 0.003179, p_value: 0.219921, note: "not significant, matches EXP-014 exactly"}
+      rsi_z_squared: {value: 0.002689, p_value: 0.0008036}
+      divergence_z_times_rsi_z: {value: 0.008183, p_value: 4.227381e-19}
+    lr_test_m0_2_vs_m0_1: {lr_stat: 211.548024, df_diff: 2, p_value: 1.155926e-46}
+    out_of_sample: {log_loss: 0.686910, brier: 0.246890, m0_1_log_loss: 0.686942, m0_1_brier: 0.246905}
+    top_decile_calibration_gap: -0.026195
+    economic_check_m0_2:
+      cutoff: 0.438315
+      n_flagged: 815747
+      pct_flagged: 42.72
+      test_mean_close: 3382.1295
+      flagged_mean_fwd_bps: 0.1543
+      flagged_mean_dollars: 5.22
+      unconditional_mean_fwd_bps: 0.0469
+      unconditional_mean_dollars: 1.58
+      note: not recorded in EXP-014 (which only reported the economic check for M0.1), so no assertion target existed for this figure
+    match_vs_exp014: >
+      Every asserted value (n, prevalence, standardization stats,
+      coefficients, neg_div_sq_z's loss of significance, LR test,
+      out-of-sample log loss/Brier, top-decile calibration gap) reproduces
+      EXP-014's recorded secondary-exploratory-model numbers within
+      floating-point tolerance. All in-notebook assertions passed.
+  fold_b_confirmatory_test:
+    description: >
+      The actual H008 test. Train on 2025-06-02--2025-08-31 (former test
+      period), test on 2024-06-01--2025-06-01 (former train period). Every
+      standardization statistic recomputed fresh from Fold B's own training
+      data only. M0.1 refit on Fold B's own training data as Fold B's own
+      nested null (not Fold A's M0.1 fit).
+    train_n: 1909584
+    test_n: 7402980
+    train_prevalence: 0.446626
+    test_prevalence: 0.438315
+    standardization:
+      divergence_train_mean: -0.004039
+      divergence_train_std: 1.072125
+      rsi_train_mean: 50.150787
+      rsi_train_std: 11.104223
+      neg_div_sq_train_mean: 0.583139
+      neg_div_sq_train_std: 1.711184
+      note: >
+        neg_div_sq's train std is dramatically smaller than Fold A's
+        (1.711184 vs. 6.480405) -- Fold B's training window (summer 2025)
+        has much less extreme negative-divergence tail than Fold A's
+        full-year training window.
+    m0_1_coefficients_fold_b_own_fit:
+      const: {value: -0.214596, p_value: 0.0}
+      divergence_z: {value: 0.006033, p_value: 0.013889, note: "sign flips vs Fold A's M0.1 (-0.000386, not significant); here it is positive and significant"}
+      rsi_z: {value: -0.068503, p_value: 1.152757e-249}
+      neg_div_sq_z: {value: 0.028190, p_value: 1.848647e-39}
+    m0_2_coefficients:
+      const: {value: -0.228351, p_value: 0.0}
+      divergence_z: {value: -0.008584, p_value: 0.001616649}
+      rsi_z: {value: -0.066770, p_value: 4.471197e-236}
+      neg_div_sq_z: {value: 0.004637, p_value: 0.1027611, note: "not significant, replicates Fold A's loss of significance (Fold A: p=0.2199)"}
+      rsi_z_squared: {value: 0.000281, p_value: 0.8748484, note: "not significant in Fold B, unlike Fold A (p=0.0008)"}
+      divergence_z_times_rsi_z: {value: 0.019380, p_value: 4.486194e-16, note: "significant in both folds, ~2.4x larger magnitude in Fold B than Fold A (0.008183)"}
+    lr_test_m0_2_vs_fold_b_own_m0_1: {lr_stat: 147.486004, df_diff: 2, p_value: 9.415018e-33}
+    out_of_sample_three_way:
+      m0_2: {log_loss: 0.685478, brier: 0.246175}
+      m0_1_fold_b_own: {log_loss: 0.685480, brier: 0.246171}
+      null_fold_b_own: {log_loss: 0.685658, brier: 0.246264}
+      m0_2_vs_m0_1_log_loss_delta: 0.000002
+      m0_2_vs_m0_1_brier_delta: -0.000004
+      note: "M0.2's log-loss edge over Fold-B M0.1 is two orders of magnitude smaller than Fold A's (0.000032); Brier moves the WRONG direction (M0.2 worse than Fold-B M0.1)"
+    calibration_table_m0_2:
+      n_bins: 10
+      test_n: 7402980
+      bins:
+        - {bin: 0, n: 740298, mean_predicted_proba: 0.419592, realized_frequency: 0.423323, gap: -0.003731}
+        - {bin: 1, n: 740298, mean_predicted_proba: 0.427368, realized_frequency: 0.426091, gap: 0.001277}
+        - {bin: 2, n: 740298, mean_predicted_proba: 0.431675, realized_frequency: 0.429942, gap: 0.001733}
+        - {bin: 3, n: 740298, mean_predicted_proba: 0.435719, realized_frequency: 0.431637, gap: 0.004082}
+        - {bin: 4, n: 740298, mean_predicted_proba: 0.440095, realized_frequency: 0.434013, gap: 0.006082}
+        - {bin: 5, n: 740298, mean_predicted_proba: 0.444988, realized_frequency: 0.435471, gap: 0.009517}
+        - {bin: 6, n: 740298, mean_predicted_proba: 0.450669, realized_frequency: 0.440125, gap: 0.010544}
+        - {bin: 7, n: 740298, mean_predicted_proba: 0.457703, realized_frequency: 0.446188, gap: 0.011515}
+        - {bin: 8, n: 740298, mean_predicted_proba: 0.467582, realized_frequency: 0.451056, gap: 0.016526}
+        - {bin: 9, n: 740298, mean_predicted_proba: 0.490344, realized_frequency: 0.465302, gap: 0.025042}
+      mean_abs_gap: 0.009005
+      max_abs_gap: 0.025042
+      top_decile_gap_m0_2: 0.025042
+      top_decile_gap_m0_1_fold_b_own: 0.021135
+      calibration_direction_note: >
+        Sign of the gap FLIPS relative to Fold A: Fold A's M0.2 is
+        underconfident throughout (negative gaps, worst at top decile
+        -0.026195). Fold B's M0.2 is overconfident from bin 1 upward
+        (positive gaps, worst at top decile +0.025042). This is a
+        qualitatively different miscalibration pattern, not merely a
+        smaller version of Fold A's.
+    economic_sanity_check:
+      cutoff: 0.446626
+      m0_2: {n_flagged: 3099278, pct_flagged: 41.87, flagged_mean_fwd_bps: 0.0702, flagged_mean_dollars: 1.95}
+      m0_1_fold_b_own: {n_flagged: 3463521, pct_flagged: 46.79, flagged_mean_fwd_bps: 0.0651, flagged_mean_dollars: 1.81}
+      test_mean_close: 2777.1362
+      unconditional_mean_fwd_bps: 0.0109
+      unconditional_mean_dollars: 0.30
+      note: >
+        Both models beat the unconditional baseline directionally; the
+        M0.2-vs-M0.1 gap is a few cents/contract, same "sanity-check noise"
+        conclusion as every prior M-series economic check. Unconditional
+        mean return for this test period (+0.0109 bps) is markedly smaller
+        than Fold A's test-period figure (+0.0469 bps) -- a different
+        calendar period, as expected, not a modeling artifact.
+  four_criterion_evaluation:
+    criterion_1_lr_significant: {pass: true, lr_stat: 147.486004, p_value: 9.415018e-33}
+    criterion_2_log_loss_improves: {pass: true, m0_2: 0.685478, m0_1: 0.685480, delta: 0.000002, note: "passes only marginally; two orders of magnitude smaller than Fold A's own margin"}
+    criterion_3_brier_improves: {pass: false, m0_2: 0.246175, m0_1: 0.246171, delta: -0.000004, note: "M0.2 is WORSE than Fold-B M0.1"}
+    criterion_4_calibration_gap_improves: {pass: false, m0_2_abs_gap: 0.025042, m0_1_abs_gap: 0.021135, note: "M0.2's gap is WORSE (larger in magnitude) than Fold-B M0.1's, and the miscalibration direction itself flips vs Fold A"}
+    n_criteria_passing: 2
+    n_criteria_required: 4
+  headline_verdict: >
+    H008 is NOT SUPPORTED under its own pre-specified confirmation criterion
+    (Test plan item 3): only 2 of the required 4 criteria pass on Fold B
+    (LR test significant; log-loss improvement, though only marginally and
+    two orders of magnitude smaller than Fold A's own margin). Brier score
+    and the top-decile calibration gap BOTH move in the wrong direction on
+    Fold B, and the calibration miscalibration direction itself flips sign
+    relative to Fold A (underconfident in Fold A, overconfident in Fold B).
+    Per H008's own falsification-discipline note, this is H008's real
+    result, reported plainly -- Fold A's already-known favorable numbers
+    (which exactly reproduce EXP-014, confirming the pipeline itself is
+    correct) do not get to break the tie. The one genuinely stable finding
+    across both folds is that `neg_div_sq_z` loses significance inside M0.2
+    in both directions (Fold A: p=0.2199; Fold B: p=0.1028) -- consistent
+    overlap between the convex-divergence term and the RSI-quadratic/
+    interaction terms, not fold-specific noise.
+lesson: >
+  This experiment demonstrates exactly why H008's two-fold design was
+  necessary, and validates the project's own discipline (CLAUDE.md Section
+  2.8) against treating an already-observed, non-confirmatory result as
+  evidence once re-run on the same split: had EXP-014's secondary-model
+  numbers alone been promoted to "H008 supported," that would have been
+  wrong -- the identical five-feature model, refit from scratch with entirely
+  independent standardization on a reversed fold, fails 2 of 4 pre-specified
+  criteria and even flips the SIGN of its own calibration miscalibration
+  (underconfident in one direction, overconfident in the other). This is a
+  much stronger and more informative form of falsification than a single
+  train/test split could ever produce -- it isn't just "the effect got
+  smaller," it's "the effect's own qualitative shape is not stable across
+  which half of the data trains the model." The one component that DID
+  replicate consistently (neg_div_sq_z's loss of significance once
+  rsi_z^2/the interaction term are added) is itself a useful, narrower
+  finding: whatever information neg_div_sq_z and the RSI-quadratic/
+  interaction terms share is overlapping, not additive, and that overlap is
+  not an artifact of one particular split. Going forward, any future
+  M-series candidate should be held to this same two-fold (or better,
+  walk-forward) standard before being called confirmatory, not just
+  reported on whichever single split happens to look best -- a single
+  a-priori split, even a chronological one, is not enough to distinguish a
+  real effect from a split-specific artifact when the effect itself is this
+  small relative to sampling noise.
+artifact: notebooks/17_m0_2_two_fold.ipynb

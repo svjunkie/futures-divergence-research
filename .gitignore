@@ -1,0 +1,28 @@
+# uv / Python environment
+.venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Local secrets/config
+.env
+
+# Local data / databases
+/data/
+*.duckdb
+*.db
+
+# Project artifacts
+artifacts/*
+!artifacts/.gitkeep
+
+# Ephemeral agent working memory (see CLAUDE.md Section 12.1)
+.agent/working/
+
+# OS X files
+.DS_Store

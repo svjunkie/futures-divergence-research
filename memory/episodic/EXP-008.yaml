@@ -1,0 +1,152 @@
+id: EXP-008
+task: >
+  Rarer/higher-conviction threshold variant of H002 (YM-target/GC-reference,
+  the inverted configuration of EXP-003), motivated by a planned
+  alerting-API workflow that wants sparser, higher-conviction events
+  (sibling to EXP-007, the analogous GC-target variant, run in parallel and
+  not duplicated here). Single, documented, a priori parameter change per
+  ADR-0005: `threshold_sigma=4.0` (was 2.0), every other
+  sample/universe/features/event/outcomes/session value copied unchanged
+  from `ym_gc_rsi_v001.yaml`/EXP-003 (`rsi_period=14`/`threshold=50`,
+  `cooldown_seconds=300`, `min_gap_seconds=900`, same 6 horizons
+  {10,30,60,120,180,300}s, development period 2024-06-01 - 2025-08-31,
+  ADR-0006). Two parts: (1) an EXP-003-style base 5-group comparison at
+  sigma=4.0, giving the threshold variant its own a priori event-study
+  record; (2) an EXP-004-style time-of-day split (same 3 fixed UTC-hour
+  buckets: US 13-20, London 07-13, Asian-overnight 20-07) of the sigma=4.0
+  combined event set. Configs: `configs/experiments/ym_gc_rsi_v002.yaml`,
+  `configs/experiments/ym_gc_rsi_time_of_day_v001.yaml`. Notebook:
+  `notebooks/10_ym_gc_sigma4_time_of_day.ipynb` (executed fully, no
+  errors).
+outcome:
+  n_events_raw_independent:
+    divergence_only: 1682
+    rsi_only: 75936 # unaffected by threshold_sigma, identical to EXP-003
+    combined: 1503
+  preflight_check: >
+    Matches the orchestrating session's preflight almost exactly: 1,503 raw
+    independent combined events (preflight: 1,503) split 730 US / 363
+    London / 410 Asian-overnight before horizon-specific session-boundary
+    filtering (preflight: 730/363/410, exact match). ~17.6x reduction vs.
+    EXP-003's 26,528 combined events at sigma=2.0 (preflight estimated
+    ~18x), consistent with EXP-001's existing finding that the adaptive
+    standardizing window makes the tails fatter than a stationary-normal
+    intuition would predict (a naive Gaussian-tail assumption would predict
+    roughly 700x).
+  h120_mean_return_bps:
+    exp008_combined: 0.249
+    exp008_divergence_only: 0.179
+    exp008_rsi_only: 0.052
+    exp008_all_timestamps: 0.018
+    exp008_random_control: 0.061
+    exp003_combined_reference: 0.076
+  h120_win_probability:
+    exp008_combined: 0.5310
+    exp008_all_timestamps: 0.4901
+    exp008_random_control: 0.4810
+    exp003_combined_reference: 0.5010
+  combined_mean_return_bps_by_horizon:
+    h10: 0.113
+    h30: 0.086
+    h60: 0.130
+    h120: 0.249
+    h180: 0.417
+    h300: 0.488
+  exp003_combined_mean_return_bps_by_horizon_reference:
+    h10: 0.051
+    h30: 0.040
+    h60: 0.074
+    h120: 0.076
+    h180: 0.053
+    h300: 0.016
+  raw_trigger_overlap: 87.1% (6,516 / 7,477 divergence-trigger bars also RSI-trigger), vs. 89.9% in EXP-003.
+  divergence_null_count: 111127 / 7761107 (1.43%) -- identical to EXP-003 (divergence itself doesn't depend on threshold_sigma).
+  n_events_by_bucket_raw: {us: 730, london: 363, asian_overnight: 410}
+  n_events_by_bucket_h120: {us: 728, london: 363, asian_overnight: 408}
+  combined_mean_return_bps_by_bucket_and_horizon:
+    us:
+      h10: 0.12
+      h30: 0.32
+      h60: 0.57
+      h120: 0.645
+      h180: 0.86
+      h300: 0.99
+    london:
+      h10: -0.06
+      h30: -0.42
+      h60: -0.63
+      h120: -0.514
+      h180: -0.25
+      h300: -0.61
+    asian_overnight:
+      h10: 0.25
+      h30: 0.12
+      h60: 0.02
+      h120: 0.220
+      h180: 0.23
+      h300: 0.57
+  h120_win_probability_by_bucket:
+    us: 0.5495
+    london: 0.5344
+    asian_overnight: 0.4951
+    overall_combined_sigma4: 0.5310
+  vs_overall_combined_bps_h120: {us: +0.396, london: -0.762, asian_overnight: -0.028}
+  vs_local_all_timestamps_baseline_bps_h120: {us: +0.594, london: -0.464, asian_overnight: +0.238}
+  london_reversal: >
+    All 6 horizons in the London bucket (n=363, unchanged across horizons --
+    no session-boundary exclusions) show a NEGATIVE mean forward YM return
+    (-0.06 to -0.63 bps), the opposite sign of the overall sigma=4.0
+    combined result and of every other bucket at every horizon. This
+    contrasts with EXP-004's H001 time-of-day split, where all 18
+    bucket x horizon cells were positive with no reversal anywhere.
+  fragility: >
+    No bucket/horizon cell for the combined group came within 3x the
+    project's ~20-30-event fragility threshold (smallest cells: London at
+    n=363 across all horizons, Asian-overnight at n=406-409) -- an order of
+    magnitude above the raw-count threshold. However, London's std_return
+    (~8.4 bps at h=120s) implies a standard error of roughly 0.44 bps at
+    n=363, so its -0.51 bps h=120s reversal is only ~1.2 SE from zero --
+    directionally consistent but not a high-confidence result on its own;
+    flagged as worth revisiting with more data rather than either dismissed
+    as noise or treated as a confirmed reversal.
+lesson: >
+  Two findings, one encouraging and one that should temper it.
+  (1) Base comparison: at threshold_sigma=4.0, H002's combined-condition
+  effect is materially LARGER than EXP-003's sigma=2.0 result at every one
+  of the six horizons (roughly 2.2x at h=60s up to ~30x at h=300s), and
+  unlike EXP-003 -- whose effect peaked around h=60-120s and decayed toward
+  zero by h=300s, failing the literal (d)>(a) comparison at that horizon --
+  EXP-008's sigma=4.0 combined effect grows monotonically out to h=300s
+  (+0.488 bps) and clears both the all-timestamps and random-time-control
+  baselines at every horizon with no exceptions. Divergence-only also
+  strengthens substantially (+0.179 bps at h=120s vs. EXP-003's +0.059),
+  while RSI-only is exactly unchanged (as expected, since RSI doesn't
+  depend on the divergence threshold) -- this is a genuinely different,
+  stronger result than the sigma=2.0 baseline, not just a smaller, noisier
+  version of it. (2) Time-of-day split: this pooled improvement is not
+  uniform across sessions. It is driven overwhelmingly by the US bucket
+  (n~730, the largest of the three, reaching +0.99 bps at h=300s -- nearly
+  2x the pooled reference), while the London bucket (n=363) reverses sign
+  at every single horizon (-0.06 to -0.63 bps), and Asian-overnight (n~410)
+  is modestly and non-monotonically positive. This is a materially
+  different picture from EXP-004's H001 sigma=2.0 split, where all three
+  buckets were uniformly positive. The reversal is not conclusively
+  established on its own (~1.2 SE from zero given London's smaller sample),
+  but it is a genuine amber flag for the planned alerting use case: a
+  pooled sigma=4.0 statistic materially overstates what an alert fired
+  during London hours would actually be worth, and understates what a
+  US-session-only alert might be worth -- exactly the kind of
+  session-conditional heterogeneity an alerting workflow needs to know
+  about before deploying, not after. Economically: the pooled result
+  remains under a plausible GC/YM round-trip transaction cost at every
+  horizon (largest +0.488 bps at h=300s, vs. GC's own tick size of
+  ~0.4-0.5 bps per docs/hypotheses.md plus at least a comparable one-way
+  spread each side), so still sub-cost as a pooled statistic -- but
+  markedly closer to the breakeven boundary than EXP-003 ever was, and the
+  US-bucket-only h=300s figure (+0.99 bps) is close to that estimated
+  round-trip cost. Given that figure comes from a non-preregistered,
+  smaller-sample subset split, it should be treated as a reason for
+  further out-of-scope-for-this-notebook investigation (a US-session-only
+  a priori variant, more data, or realistic spread/slippage costing) rather
+  than as evidence of a tradable edge on its own.
+artifact: notebooks/10_ym_gc_sigma4_time_of_day.ipynb

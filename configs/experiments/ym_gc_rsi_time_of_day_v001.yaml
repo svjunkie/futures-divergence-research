@@ -1,0 +1,70 @@
+# EXP-008: time-of-day falsification split of H002's combined (divergence+
+# RSI) event set at the sigma=4.0 threshold variant (ym_gc_rsi_v002.yaml),
+# mirroring EXP-004's gc_ym_rsi_time_of_day_v001.yaml structure exactly but
+# for the YM-target/GC-reference universe (H002) instead of GC-target
+# (H001), and at threshold_sigma=4.0 instead of 2.0. Per ADR-0005, this is
+# NOT threshold tuning -- every features/event/outcomes/session value below
+# is copied unchanged from ym_gc_rsi_v002.yaml. The only new content is the
+# `regime.time_of_day_buckets_utc` section (bucket boundaries themselves are
+# also unchanged from EXP-004's), which buckets already-detected combined
+# events by their own timestamp; it does not change how those events are
+# detected. Do not mutate ym_gc_rsi_v001.yaml or ym_gc_rsi_v002.yaml; those
+# remain preserved prior records.
+
+experiment_id: ym_gc_rsi_time_of_day_v001
+
+sample:
+  start: "2024-06-01"
+  end: "2025-08-31" # development period only, per ADR-0006 / configs/research.yaml
+
+universe:
+  target: YM.v.0
+  reference:
+    - GC.v.0
+
+features:
+  divergence:
+    lookback_seconds: 30
+    threshold_sigma: 4.0 # same a priori variant as ym_gc_rsi_v002.yaml (was 2.0 in ym_gc_rsi_v001.yaml/EXP-003)
+    standardize_window: 300 # bar count, not seconds -- see ym_gc_rsi_v001.yaml's note
+
+  rsi:
+    period: 14
+    threshold: 50 # unchanged -- RSI is exempted from session-scoping (ADR-0007); computed on YM's own price series here (H002), not GC's
+
+event:
+  cooldown_seconds: 300
+
+outcomes:
+  horizons_seconds:
+    - 10
+    - 30
+    - 60
+    - 120
+    - 180
+    - 300
+
+session:
+  # Trading-session boundary threshold (ADR-0007), unchanged from
+  # ym_gc_rsi_v001.yaml/ym_gc_rsi_v002.yaml -- reused, not re-derived.
+  min_gap_seconds: 900
+
+regime:
+  # Time-of-day falsification split (EXP-008, mirroring EXP-004's approach
+  # for H001 at sigma=2.0, applied here to H002 at sigma=4.0). Three fixed,
+  # non-overlapping UTC-hour buckets covering all 24 hours, identical
+  # boundaries to gc_ym_rsi_time_of_day_v001.yaml/EXP-004 -- chosen from the
+  # diurnal liquidity pattern notebooks/01_data_exploration.ipynb already
+  # characterized, not fit to this experiment's own outcome.
+  #
+  # These are fixed UTC-hour boundaries, EST-referenced, and deliberately
+  # NOT DST-adjusted -- see gc_ym_rsi_time_of_day_v001.yaml's regime section
+  # and `data.sessions.time_of_day_bucket()`'s docstring for the full
+  # caveat (unchanged here).
+  #
+  # Boundaries are half-open [start, end) in UTC hour-of-day; the
+  # asian_overnight bucket wraps past midnight (20-23 union 0-6).
+  time_of_day_buckets_utc:
+    us: [13, 20]        # ~8am-3pm EST
+    london: [7, 13]      # ~2am-8am EST
+    asian_overnight: [20, 7]  # the rest (wraps midnight)
