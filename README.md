@@ -1,6 +1,6 @@
 # Richer Than Marc
 
-[Marc Rich](https://en.wikipedia.org/wiki/Marc_Rich) is perhaps the most famous commodity trader of all time. Freakonomics Radio did an episode about him and the birth of the modern commodity trader.
+[Marc Rich](https://en.wikipedia.org/wiki/Marc_Rich) is perhaps the most famous commodity trader of all time. Freakonomics Radio did a nice [episode](https://freakonomics.com/podcast/the-most-powerful-people-youve-never-heard-of/) about him and the birth of the modern commodity trader.
 
 This repository is a research environment for testing short-horizon futures trading hypotheses with reproducible, statistically defensible methods. It is a falsification exercise, not a trading system.
 
